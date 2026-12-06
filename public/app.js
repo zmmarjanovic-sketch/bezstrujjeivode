@@ -28,13 +28,15 @@ const txt=x=>x.o+" "+x.u;
 // duže reči bez padežnog nastavka: "Višnjička" pogađa i "Višnjičkoj ulici" (isto kao lib/history.mjs)
 const stem=p=>p.length>=5?p.replace(/(oj|om|im|ih|oga|og|a|e|i|o|u)$/,""):p;
 const words=s=>norm(s).split(/[ ,]+/).filter(t=>t.length>2).map(stem);
-const sameStreet=(name,street)=>{const n=norm(name);const w=words(street);return w.length>0&&w.every(p=>n.includes(p))};
+// "Dragiše Vasića" pogađa i skraćeno "D. Vasića"
+const hasAll=(h,p)=>p.every((s,i)=>h.includes(s)||(i<p.length-1&&new RegExp("(^|[^a-z])"+s[0]+"\\.\\s*"+p[i+1].replace(/[^a-z0-9]/g,"\\$&")).test(h)));
+const sameStreet=(name,street)=>{const n=norm(name);const w=words(street);return w.length>0&&hasAll(n,w)};
 // spisak adresa iz EDS objave (naselja → ulice → brojevi), računa se jednom po stavci
 const AD=x=>(x._ad===undefined?(x._ad=window.Addr?Addr.parse(x.u):null):x._ad);
 // isto pravilo kao lib/history.mjs: ulica (i u drugom padežu, i skraćena), a ako je upisan broj, broj mora biti na spisku
 function hitWatch(x,w){const{street,num}=Addr.splitWatch(w);const p=words(street);if(!p.length)return false;
   const g=AD(x);const n=norm(txt(x)+(g?" "+g.flatMap(z=>z.streets.map(s=>s.name)).join(" "):""));
-  if(!p.every(s=>n.includes(s)))return false;
+  if(!hasAll(n,p))return false;
   return !(num&&Addr.numberStatus(x.u,w,sameStreet)===false)}
 const mine=x=>watch.some(w=>hitWatch(x,w));
 
@@ -290,7 +292,7 @@ function drawDial(){
 setInterval(drawDial,60000);
 const all=()=>{days();kinds();list();watchUI();drawMap();drawDial();facts();if(typeof renderReports==="function")renderReports()};
 const setSeg=(sel,val,attr)=>$(sel).querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset[attr]===val));
-let tt;const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),1800)};
+let tt;const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),3000)};
 
 $("#ttl").addEventListener("click",e=>{if(e.target.id==="fox"){fo=null;all()}});
 $("#city").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;city=b.dataset.c;fo=null;setSeg("#city",city,"c");all()});
@@ -401,7 +403,7 @@ addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;
 $("#install").addEventListener("click",async()=>{if(!deferredInstall)return;deferredInstall.prompt();const ch=await deferredInstall.userChoice.catch(()=>({}));if(ch&&ch.outcome==="accepted")track("instalirano");deferredInstall=null;$("#install").hidden=true});
 const pushSupported=()=>!!SWR&&"PushManager" in window&&"Notification" in window;
 const b64u=s=>{const p="=".repeat((4-s.length%4)%4);const r=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
-async function pushSave(sub){const r=await fetch("/api/push",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({subscription:sub.toJSON(),streets:watch})});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||"Prijava nije uspela")}
+async function pushSave(sub,hello){const r=await fetch("/api/push",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({subscription:sub.toJSON(),streets:watch,hello:!!hello})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Prijava nije uspela");return j}
 async function pushEnable(){
   if(!watch.length){toast("Prvo upiši svoju ulicu");$("#wi").focus();return}
   if(Notification.permission==="denied"){toast("Obaveštenja su blokirana u podešavanjima pregledača");return}
@@ -409,8 +411,8 @@ async function pushEnable(){
   const kr=await fetch("/api/push");if(!kr.ok){toast("Obaveštenja još nisu podešena na serveru");return}
   const {publicKey}=await kr.json();
   const sub=await SWR.pushManager.getSubscription()||await SWR.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(publicKey)});
-  await pushSave(sub);pushOn=true;track("obavestenja");try{localStorage.setItem("bsv-push","on")}catch(e){}
-  toast("Obaveštenja su uključena");pushUI();
+  const res=await pushSave(sub,true);pushOn=true;track("obavestenja");try{localStorage.setItem("bsv-push","on")}catch(e){}
+  pushUI(res.hello?"Uključeno. Upravo ti je stiglo probno obaveštenje.":"Uključeno. Javljamo kad se najavi isključenje.");toast("Obaveštenja su uključena");
 }
 async function pushDisable(){
   const sub=SWR&&await SWR.pushManager.getSubscription();
@@ -418,11 +420,11 @@ async function pushDisable(){
   pushOn=false;try{localStorage.setItem("bsv-push","off")}catch(e){}toast("Obaveštenja su isključena");pushUI();
 }
 async function pushSync(){if(!pushOn||!pushSupported())return;const sub=await SWR.pushManager.getSubscription();if(sub)pushSave(sub).catch(()=>{})}
-function pushUI(){
+function pushUI(msg){
   const box=$("#pushbox");if(!box)return;
   if(isIOS&&!standalone){box.innerHTML=`<span class="note">Na iPhone-u obaveštenja rade kad sajt dodaš na početni ekran: dugme <b>Deli</b> → <b>Dodaj na početni ekran</b>, pa ga otvori odatle.</span>`;return}
   if(!pushSupported()){box.innerHTML=`<span class="note">Obaveštenja na telefon rade kada je sajt objavljen (Netlify), u Chrome-u, Edge-u, Firefox-u i Safariju.</span>`;return}
-  box.innerHTML=pushOn?`<button class="pushbtn on" id="pushoff" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8.5 3 8.5H3S6 15 6 8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg> Obaveštenja uključena · isključi</button><span class="note">Javljamo za ${watch.length===1?"tvoju ulicu":watch.length+" ulice"}.</span>`
+  box.innerHTML=pushOn?`<button class="pushbtn on" id="pushoff" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8.5 3 8.5H3S6 15 6 8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg> Obaveštenja uključena · isključi</button><span class="note"${msg?' role="status"':""}>${msg?esc(msg):"Javljamo za "+(watch.length===1?"tvoju ulicu":watch.length+" ulice")+"."}</span>`
     :`<button class="pushbtn" id="pushon" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8.5 3 8.5H3S6 15 6 8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg> Uključi obaveštenja</button><span class="note">Veče pre isključenja i čim se objavi kvar.</span>`;
 }
 $("#pushbox").addEventListener("click",e=>{if(e.target.closest("#pushon"))pushEnable().catch(err=>toast(err.message));if(e.target.closest("#pushoff"))pushDisable()});
