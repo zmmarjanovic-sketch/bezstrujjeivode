@@ -5,6 +5,7 @@
 // DELETE /api/push  { endpoint }                → odjava
 import { getStore } from "@netlify/blobs";
 import { createHash } from "node:crypto";
+import webpush from "web-push";
 
 const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 export const subKey = (endpoint, p = "s/") => p + createHash("sha256").update(endpoint).digest("hex").slice(0, 32);
@@ -36,7 +37,16 @@ export default async (req) => {
   const k = subKey(s.endpoint);
   const old = (await store.get(k, { type: "json" })) || {};
   await store.setJSON(k, { subscription: { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, streets, sent: old.sent || [], created: old.created || Date.now(), updated: Date.now() });
-  return json({ ok: true, streets });
+  // potvrda na telefonu odmah posle uključivanja, da korisnik vidi da radi
+  let hello = false;
+  if (b.hello && streets.length && process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    try {
+      webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:kontakt@example.com", process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
+      await webpush.sendNotification(s, JSON.stringify({ title: "Obaveštenja su uključena", body: "Javićemo ti kad se najavi isključenje za: " + streets.join(", "), tag: "dobrodoslica", url: "/" }), { TTL: 600 });
+      hello = true;
+    } catch (e) { console.error("Potvrda nije poslata:", e.statusCode || e.message); }
+  }
+  return json({ ok: true, streets, hello });
 };
 
 export const config = { path: "/api/push" };
