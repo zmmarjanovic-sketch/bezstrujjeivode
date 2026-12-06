@@ -109,7 +109,7 @@ button:focus-visible,input:focus-visible,a:focus-visible,.spot:focus-visible{out
 .cp.mp{color:#c4b5fd;border-color:rgba(167,139,250,.45)}.cp.mp[aria-expanded="true"]{background:rgba(167,139,250,.14)}
 .mapp{grid-column:1/-1;margin-top:4px}
 .fox{font:600 13px Geist,sans-serif;vertical-align:middle;margin-left:8px;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--mut);cursor:pointer}
-@media(max-width:700px){.mapwrap{overflow:hidden;padding-bottom:6px}.legend{margin-top:14px;padding:0 8px}.orbit{inset:0 0 auto 0;height:min(440px,58vh)}}
+@media(max-width:700px){.mapwrap{overflow:hidden;overflow:clip visible;padding-bottom:6px}.legend{margin-top:14px;padding:0 8px}.orbit{inset:0 0 auto 0;height:min(440px,58vh)}}
 .pill.late{color:#fde68a;border-color:rgba(250,204,21,.4)}.pill.late::before{background:var(--e)}
 .skip{position:absolute;left:-9999px;top:8px;z-index:100;background:#fff;color:#000;padding:10px 14px;border-radius:10px;font-weight:600}.skip:focus{left:12px}
 .nas{color:var(--mut);font-size:14px;margin:2px 0 0}
@@ -160,7 +160,8 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opa
 .stage{perspective:1200px;height:min(560px,66vh);width:100%;display:flex;align-items:center;justify-content:center}
 @media(max-width:900px){.stage{height:min(440px,58vh)}}
 .tiltwrap{transform-style:preserve-3d;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
-.plane{position:relative;transform-style:preserve-3d;transform:rotateX(50deg) rotateZ(-10deg)}
+/* ceo nagnut sloj je ispred ravni ekrana (translateZ), inače Safari na telefonu zna da odseče gornji, udaljeni deo mape */
+.plane{position:relative;transform-style:preserve-3d;transform:scale(.8) translateZ(240px) rotateX(50deg) rotateZ(-10deg)}
 
 .plane #map{height:min(620px,76vh);filter:drop-shadow(0 40px 40px rgba(0,0,0,.6))}
 @media(max-width:900px){.plane #map{height:min(480px,64vh)}}
