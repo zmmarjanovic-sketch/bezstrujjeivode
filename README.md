@@ -136,3 +136,5 @@ Da dobiješ upozorenje na telefon:
 2. Na telefonu otvori `https://tvoj-sajt/status/?kljuc=TVOJ_ADMIN_KEY` i klikni „Primaj upozorenja ovde“. Na iPhone-u prvo dodaj sajt na početni ekran.
 
 Stiže jedno obaveštenje kad izvor padne i jedno kad ponovo proradi.
+
+Kad promeniš ključeve u Netlify → Keys and secrets, pokreni novi deploy (bilo koja izmena na GitHub-u), jer funkcije čitaju ključeve tek posle deploya.
