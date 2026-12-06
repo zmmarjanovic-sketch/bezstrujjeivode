@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stanje izvora · Bez struje i vode</title>
+<meta name="description" content="Da li Bez struje i vode trenutno uredno preuzima podatke od EDS-a, vodovoda, toplana i gradskih službi. Provera svakog sata.">
+<meta name="theme-color" content="#060d24">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Geist:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f4f4f5;--mut:#a1a1aa;--line:rgba(255,255,255,.09);--ok:#4ade80;--bad:#fb7185;--warn:#facc15;--w:#38bdf8}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;background:radial-gradient(90% 70% at 70% 10%,#0b1a45 0%,#060d24 45%,#09090b 100%) fixed,#09090b}
+a{color:inherit}
+.in{max-width:860px;margin:0 auto;padding:0 max(4vw,16px)}
+nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.word{font-family:Anton,Impact,sans-serif;text-transform:uppercase;font-size:21px;letter-spacing:.02em}
+.word em{font-style:normal;color:#7dd3fc}
+.back{font-size:14px;color:var(--mut)}
+h1{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;font-size:clamp(38px,6vw,60px);line-height:1;margin:28px 0 10px;letter-spacing:.005em}
+.lead{color:var(--mut);max-width:60ch;margin:0 0 24px}
+.sum{display:flex;align-items:center;gap:12px;padding:16px 18px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.04);margin-bottom:18px;font-weight:600}
+.sum i{width:12px;height:12px;border-radius:50%;flex:none;background:var(--mut)}
+.sum.ok i{background:var(--ok);box-shadow:0 0 12px var(--ok)}.sum.bad i{background:var(--bad);box-shadow:0 0 12px var(--bad)}
+.sum small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px 16px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+li i{width:9px;height:9px;border-radius:50%;background:var(--ok)}
+li.down i{background:var(--bad);box-shadow:0 0 10px var(--bad)}li.warn i{background:var(--warn)}li.none i{background:var(--mut)}
+li b{font-weight:600}li p{margin:2px 0 0;color:var(--mut);font-size:13px}
+li.down p{color:#fda4af}
+.n{text-align:right;font-size:13px;color:var(--mut);white-space:nowrap}.n b{display:block;color:var(--ink);font-size:15px}
+.adm{margin:26px 0;padding:16px 18px;border-radius:16px;border:1px solid rgba(56,189,248,.35);background:rgba(56,189,248,.06)}
+.adm button{font:600 15px Geist,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--w);color:#04122b;cursor:pointer;margin-top:10px}
+footer{color:var(--mut);font-size:13px;padding:40px 0}
+@media(max-width:560px){li{grid-template-columns:auto minmax(0,1fr)}.n{grid-column:2;text-align:left}.n b{display:inline;margin-right:6px}}
+</style>
+</head>
+<body>
+<div class="in">
+  <nav><a class="logo" href="/"><svg class="mark" viewBox="0 0 40 40" width="28" height="28" aria-hidden="true"><path d="M20 2.5C20 2.5 7.5 16.2 7.5 25a12.5 12.5 0 0 0 25 0C32.5 16.2 20 2.5 20 2.5z" fill="#38bdf8"/><path d="M22.2 13.4 15.2 25.6h5l-1.3 9 7.1-12.4h-5z" fill="#060d24"/></svg><span class="word">Bez struje <em>i vode</em></span></a><a class="back" href="/">← Nazad na isključenja</a></nav>
+  <h1>Stanje izvora</h1>
+  <p class="lead">Sajt svakog sata preuzima objave EDS-a, vodovoda, toplana i gradskih službi. Ovde se vidi da li je poslednje preuzimanje prošlo uredno. Ako neki izvor ne radi, njegova isključenja možda nisu prikazana. Tada proveri direktno kod izvora.</p>
+  <div class="sum" id="sum"><i></i><div>Učitavam stanje…</div></div>
+  <ul id="list"></ul>
+  <div class="adm" id="adm" hidden>
+    <b>Upozorenja za vlasnika sajta</b>
+    <p style="margin:4px 0 0;color:var(--mut);font-size:14px">Na ovaj telefon ili računar stiže obaveštenje kad neki izvor prestane da radi i kad ponovo proradi.</p>
+    <button type="button" id="admbtn">Primaj upozorenja ovde</button>
+    <p id="admmsg" style="margin:8px 0 0;font-size:14px"></p>
+  </div>
+  <footer>Bez struje i vode · nezavisan projekat · <a href="/">početna</a></footer>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function ago(t){if(!t)return"nikad";const m=Math.round((Date.now()-new Date(t))/6e4);if(m<2)return"upravo";if(m<60)return"pre "+m+" min";const h=Math.round(m/60);if(h<48)return"pre "+h+" h";return"pre "+Math.round(h/24)+" dana"}
+function render(h){
+  const S=Object.values(h.sources||{});
+  if(!h.checked||!S.length){$("#sum").className="sum";$("#sum").innerHTML="<i></i><div>Još nema podataka<small>Stanje se pojavi posle prvog zakazanog preuzimanja na serveru (najviše sat vremena posle objave sajta).</small></div>";return}
+  const down=S.filter(s=>s.down);
+  $("#sum").className="sum "+(down.length?"bad":"ok");
+  $("#sum").innerHTML=`<i></i><div>${down.length?`Ne radi ${down.length} od ${S.length} izvora`:`Svi izvori rade (${S.length})`}<small>Poslednja provera ${ago(h.checked)}</small></div>`;
+  S.sort((a,b)=>(b.down-a.down)||a.name.localeCompare(b.name,"sr"));
+  $("#list").innerHTML=S.map(s=>{
+    const cls=s.down?"down":s.err?"warn":"";
+    const note=s.down?esc(s.why)+" · od "+ago(s.since):s.err?"Poslednji put nije odgovorio, pokušava ponovo za sat":s.n?"Radi":"Radi, trenutno nema objava";
+    return `<li class="${cls}"><i aria-hidden="true"></i><div><b><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></b><p>${note}</p></div><div class="n"><b>${s.n}</b>stavki · uspešno ${ago(s.lastOk)}</div></li>`}).join("");
+}
+fetch("/api/health",{cache:"no-store"}).then(r=>{if(!r.ok||!/json/.test(r.headers.get("content-type")||""))throw 0;return r.json()}).then(render)
+  .catch(()=>{$("#sum").innerHTML="<i></i><div>Stanje izvora je dostupno kad sajt radi na serveru<small>U ovom pregledu nema servera koji preuzima podatke.</small></div>"});
+// upozorenja za vlasnika: /status/?kljuc=TVOJ_ADMIN_KEY
+const key=new URLSearchParams(location.search).get("kljuc");
+if(key&&"serviceWorker" in navigator&&"PushManager" in window){
+  $("#adm").hidden=false;history.replaceState(null,"",location.pathname);
+  $("#admbtn").onclick=async()=>{const msg=$("#admmsg");try{
+    if(await Notification.requestPermission()!=="granted")throw new Error("Obaveštenja nisu dozvoljena u pregledaču");
+    const reg=await navigator.serviceWorker.register("/sw.js");await navigator.serviceWorker.ready;
+    const kr=await fetch("/api/push");if(!kr.ok)throw new Error("VAPID ključevi nisu podešeni na Netlify-ju");
+    const {publicKey}=await kr.json();const b=atob(publicKey.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(publicKey.length/4)*4,"="));
+    const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(b,c=>c.charCodeAt(0))});
+    const r=await fetch("/api/push",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({subscription:sub.toJSON(),admin:key})});
+    if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||"Greška "+r.status);
+    msg.textContent="✓ Upozorenja su uključena na ovom uređaju.";$("#admbtn").hidden=true}catch(e){msg.textContent=e.message}};
+}
+</script>
+</body>
+</html>
