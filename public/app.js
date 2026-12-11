@@ -270,7 +270,7 @@ function watchUI(){
   $("#alert").innerHTML=h.length?`<div class="alert bad">${h.map(x=>`<div><strong>${esc(KN[x.k])}</strong> ${esc(x.to?(x.date<=TODAY?"u toku":"od "+longDate(x.date)):x.date===TODAY?"danas":longDate(x.date))} ${esc(x.t)} · ${esc(x.o)}${x.k==="r"?" · "+esc(x.u):""}</div>`).join("")}</div>`:`<div class="alert ok">Za tvoje ulice nema najavljenih isključenja u naredna 4 dana. Ipak nemaš struju ili vodu? <a href="#reports" id="toRep" style="color:inherit;font-weight:600">Prijavi</a></div>`;
   $("#alert").insertAdjacentHTML("beforeend",histLine());
 }
-const facts=()=>{const dl=$("#dateline");if(dl){const d=new Date().toLocaleDateString("sr-Latn-RS",{weekday:"long",day:"numeric",month:"long"});dl.innerHTML=`<b>${esc(cap(d))}</b> · ${esc(dl.dataset.tail||"struja, voda, grejanje i radovi na putu")}`}if(!D.length)return;const t=D.filter(x=>on(x,TODAY)&&x.k!=="r");$("#f1").textContent=t.length;$("#f2").textContent=t.filter(x=>x.k==="w"&&x.s==="k").length};
+const facts=()=>{const dl=$("#dateline");if(dl){const d=new Date().toLocaleDateString("sr-Latn-RS",{weekday:"long",day:"numeric",month:"long"});dl.innerHTML=`<b>${esc(cap(d))}</b> · ${esc(dl.dataset.tail||"struja, voda, grejanje i radovi na putu")}`}if(!D.length)return;const t=D.filter(x=>on(x,TODAY)&&x.k!=="r");$("#f1").textContent=t.length;const w=t.filter(x=>x.k==="w"&&x.s==="k"&&x.c==="bg").length;$("#f2").textContent=w;const wl=$("#f2l");if(wl)wl.textContent=(w%10===1&&w%100!==11?"kvar":w%10>=2&&w%10<=4&&(w%100<12||w%100>14)?"kvara":"kvarova")+" na vodi"};
 // sat od 24 sata oko mape: današnja isključenja po satima, kazaljka pokazuje sada
 function drawDial(){
   const el=$("#dial");if(!el)return;
