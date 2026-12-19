@@ -2,7 +2,7 @@
 const KN={e:"Struja",w:"Voda",h:"Grejanje",r:"Radovi"};
 // stavka važi na dan d: obična na svoj datum, radovi ceo period
 const on=(x,d)=>x.to?(x.date<=d&&d<=x.to):x.date===d;
-const KC={e:"#facc15",w:"#38bdf8",h:"#fb7185",r:"#a78bfa"};
+const KC={e:"#e8b931",w:"#4fa3d1",h:"#d9725e",r:"#9a8fd1"};
 const CN={bg:"Beogradu",ns:"Novom Sadu",rs:"ostatku Srbije"};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -117,8 +117,8 @@ function sim(){
   const ok=x=>x.u.length<140&&!/^(deo|delovi|kompletno|potrošači|naselje|selo|celo)/i.test(x.u);
   const a=D.find(x=>x.date>TODAY&&x.k==="e"&&x.c==="bg"&&ok(x))||D.find(x=>x.date>TODAY&&x.k==="e"&&ok(x))||D.find(x=>x.k==="e"&&ok(x))||D[0];
   const w=D.find(x=>x.k==="w"&&x.s==="k"),h=D.find(x=>x.k==="h"&&x.date===TODAY);
-  const KG={e:"struje",w:"vode",h:"grejanja"},IC={e:"⚡",w:"💧",h:"♨"};
-  const msg=(x,ago)=>({t:`${IC[x.k]} ${x.date===TODAY?"Danas":"Sutra"} bez ${KG[x.k]} · ${x.t}`,b:`${x.o}: ${x.u.length>90?x.u.slice(0,90)+"…":x.u}`,ago});
+  const KG={e:"struje",w:"vode",h:"grejanja"};
+  const msg=(x,ago)=>({t:`${x.date===TODAY?"Danas":"Sutra"} bez ${KG[x.k]} · ${x.t}`,b:`${x.o}: ${x.u.length>90?x.u.slice(0,90)+"…":x.u}`,ago});
   const msgs=[msg(a,"sada")];if(w)msgs.push(msg(w,"pre 12 min"));if(h)msgs.push(msg(h,"pre 1 h"));
   const now=new Date();$("#lktime").textContent=now.toLocaleTimeString("sr-Latn-RS",{hour:"2-digit",minute:"2-digit"});$("#lkdate").textContent=now.toLocaleDateString("sr-Latn-RS",{weekday:"long",day:"numeric",month:"long"});
   const card=m=>`<div class="ntf"><img src="${ROOT}icons/icon-192.png" alt=""><div><div class="nh"><span>Bez struje i vode</span><span>${esc(m.ago)}</span></div><b>${esc(m.t)}</b><p>${esc(m.b)}</p></div></div>`;
@@ -270,7 +270,7 @@ function watchUI(){
   $("#alert").innerHTML=h.length?`<div class="alert bad">${h.map(x=>`<div><strong>${esc(KN[x.k])}</strong> ${esc(x.to?(x.date<=TODAY?"u toku":"od "+longDate(x.date)):x.date===TODAY?"danas":longDate(x.date))} ${esc(x.t)} · ${esc(x.o)}${x.k==="r"?" · "+esc(x.u):""}</div>`).join("")}</div>`:`<div class="alert ok">Za tvoje ulice nema najavljenih isključenja u naredna 4 dana. Ipak nemaš struju ili vodu? <a href="#reports" id="toRep" style="color:inherit;font-weight:600">Prijavi</a></div>`;
   $("#alert").insertAdjacentHTML("beforeend",histLine());
 }
-const facts=()=>{const dl=$("#dateline");if(dl){const d=new Date().toLocaleDateString("sr-Latn-RS",{weekday:"long",day:"numeric",month:"long"});dl.innerHTML=`<b>${esc(cap(d))}</b> · ${esc(dl.dataset.tail||"struja, voda, grejanje i radovi na putu")}`}if(!D.length)return;const t=D.filter(x=>on(x,TODAY)&&x.k!=="r");$("#f1").textContent=t.length;const w=t.filter(x=>x.k==="w"&&x.s==="k"&&x.c==="bg").length;$("#f2").textContent=w;const wl=$("#f2l");if(wl)wl.textContent=(w%10===1&&w%100!==11?"kvar":w%10>=2&&w%10<=4&&(w%100<12||w%100>14)?"kvara":"kvarova")+" na vodi"};
+const facts=()=>{const dl=$("#dateline");if(dl){const d=new Date().toLocaleDateString("sr-Latn-RS",{weekday:"long",day:"numeric",month:"long"});dl.innerHTML=`<b>${esc(cap(d))}</b> · ${esc(dl.dataset.tail||"struja, voda, grejanje i radovi na putu")}`}if(!D.length)return;const t=D.filter(x=>on(x,TODAY)&&x.k!=="r");$("#f1").textContent=t.length;const fl=$("#f1l");if(fl)fl.textContent=(t.length%10===1&&t.length%100!==11?"isključenje":"isključenja")+" danas";const w=t.filter(x=>x.k==="w"&&x.s==="k"&&x.c==="bg").length;$("#f2").textContent=w;const wl=$("#f2l");if(wl)wl.textContent=(w%10===1&&w%100!==11?"kvar":w%10>=2&&w%10<=4&&(w%100<12||w%100>14)?"kvara":"kvarova")+" na vodi"};
 // sat od 24 sata oko mape: današnja isključenja po satima, kazaljka pokazuje sada
 function drawDial(){
   const el=$("#dial");if(!el)return;
@@ -280,7 +280,7 @@ function drawDial(){
   let h=`<circle class="face" cx="300" cy="300" r="286"/>`;
   for(let i=0;i<96;i++){const m=i*15,big=i%24===0,hr=i%4===0;const[a1,b1]=pt(m,big?258:hr?268:278),[a2,b2]=pt(m,286);h+=`<line class="tk${big?" q":hr?" h":""}" x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}"/>`}
   for(const H of [0,6,12,18]){const[x,y]=pt(H*60,240);h+=`<text x="${x}" y="${y}">${String(H).padStart(2,"0")}</text>`}
-  const LANE={e:[226,"#facc15"],w:[216,"#38bdf8"],h:[206,"#fb7185"]};
+  const LANE={e:[226,"#e8b931"],w:[216,"#4fa3d1"],h:[206,"#d9725e"]};
   for(const x of D){if(x.k==="r"||!on(x,TODAY)||!LANE[x.k])continue;const m=String(x.t||"").match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/);if(!m)continue;
     const s=+m[1]*60+ +m[2];let e=+m[3]*60+ +m[4];if(e<=s)e=1440;const[r,c]=LANE[x.k];h+=`<path class="ln" d="${arc(s,Math.min(e,1439.9),r)}" stroke="${c}" stroke-opacity=".28"/>`}
   const n=new Date(),nm=n.getHours()*60+n.getMinutes();
@@ -350,7 +350,7 @@ function renderReports(){
     <div><span class="lbl2">Šta nemaš?</span><div class="kpick" role="group" aria-label="Šta nemaš">${["e","w","h"].map(k=>`<button type="button" class="${k}" data-k="${k}" aria-pressed="${rk===k}"><i style="background:${KC[k]}"></i>${KN[k]}</button>`).join("")}</div></div>
     <div class="rgrid"><div><label class="lbl2" for="ro">${city==="rs"?"Mesto":"Opština"}</label>${placeField()}</div><div><label class="lbl2" for="ru">Ulica</label><input id="ru" placeholder="npr. Dimitrija Tucovića" autocomplete="off"></div></div>
     ${repErr?`<p class="rerr">${esc(repErr)}</p>`:""}
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn">Pošalji prijavu</button><span class="note">Anonimno. Prijave nestaju posle nekoliko sati.${repMode==="local"?" Probni režim: dok sajt nije na Netlify-ju, prijave vidiš samo ti.":""}</span></div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn">Pošalji prijavu</button><span class="note">Anonimno. Prijave nestaju posle nekoliko sati.${repMode==="local"?" Probni režim: prijave vidiš samo ti.":""}</span></div>
   </form>
   <div class="rlist">${v.length?v.map(x=>{const me=done.has(x.key||ckey(x));return `<div class="rrow"><span class="cnt" style="color:${KC[x.k]}">${x.n}</span><div><b>Nema: ${esc(KN[x.k].toLowerCase())} · ${esc(x.u)}</b><small>${esc(x.o)} · ${x.n===1?"1 prijava":x.n+" prijava"} · poslednja ${ago(x.last)}</small></div><button class="plus" data-key="${esc(x.key||ckey(x))}" ${me?"disabled":""}>${me?"✓ Prijavljeno":"Nemam ni ja +1"}</button></div>`}).join(""):`<p class="note" style="margin:0">Trenutno nema prijava (${esc({bg:"Beograd",ns:"Novi Sad",rs:"ostatak Srbije"}[city])}, poslednja 3 sata).</p>`}</div>`;
 }
@@ -423,7 +423,7 @@ async function pushSync(){if(!pushOn||!pushSupported())return;const sub=await SW
 function pushUI(msg){
   const box=$("#pushbox");if(!box)return;
   if(isIOS&&!standalone){box.innerHTML=`<span class="note">Na iPhone-u obaveštenja rade kad sajt dodaš na početni ekran: dugme <b>Deli</b> → <b>Dodaj na početni ekran</b>, pa ga otvori odatle.</span>`;return}
-  if(!pushSupported()){box.innerHTML=`<span class="note">Obaveštenja na telefon rade kada je sajt objavljen (Netlify), u Chrome-u, Edge-u, Firefox-u i Safariju.</span>`;return}
+  if(!pushSupported()){box.innerHTML=`<span class="note">Ovaj pregledač ne podržava obaveštenja. Otvori sajt u Chrome-u, Firefox-u ili Safariju.</span>`;return}
   box.innerHTML=pushOn?`<button class="pushbtn on" id="pushoff" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8.5 3 8.5H3S6 15 6 8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg> Obaveštenja uključena · isključi</button><span class="note"${msg?' role="status"':""}>${msg?esc(msg):"Javljamo za "+(watch.length===1?"tvoju ulicu":watch.length+" ulice")+"."}</span>`
     :`<button class="pushbtn" id="pushon" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8.5 3 8.5H3S6 15 6 8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg> Uključi obaveštenja</button><span class="note">Veče pre isključenja i čim se objavi kvar.</span>`;
 }
