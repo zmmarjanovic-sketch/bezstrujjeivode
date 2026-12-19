@@ -182,8 +182,8 @@
     s += `<rect width="${W}" height="${H}" fill="#0b1124"/>`;
     s += `<g fill="none" stroke-linecap="round" stroke-linejoin="round">` + sorted.map((w) => `<path d="${path(w.c)}" stroke="${w.r >= 4 ? "#3b4566" : w.r >= 2 ? "#2d3553" : "#232a43"}" stroke-width="${WID[w.r]}"/>`).join("") + `</g>`;
     const cl = g.closed.map(path).join("");
-    s += `<path d="${cl}" fill="none" stroke="#a78bfa" stroke-width="16" stroke-linecap="round" opacity=".55" filter="url(#smg)"/>`;
-    s += `<path d="${cl}" fill="none" stroke="#c4b5fd" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+    s += `<path d="${cl}" fill="none" stroke="#9a8fd1" stroke-width="16" stroke-linecap="round" opacity=".55" filter="url(#smg)"/>`;
+    s += `<path d="${cl}" fill="none" stroke="#c8c2e6" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
     s += `<path d="${cl}" fill="none" stroke="#1e1b4b" stroke-width="1.6" stroke-dasharray="8 10" stroke-linecap="round"/>`;
     // nazivi: najduži delovi svake imenovane ulice, bez preklapanja
     const best = {};
@@ -193,11 +193,11 @@
       const A = P(v.a), Bp = P(v.b); const mx = (A[0] + Bp[0]) / 2, my = (A[1] + Bp[1]) / 2;
       if (placed.some(([px, py]) => Math.abs(px - mx) < 120 && Math.abs(py - my) < 26) || mx < 40 || mx > W - 40 || my < 16 || my > H - 10) return "";
       placed.push([mx, my]); let ang = Math.atan2(Bp[1] - A[1], Bp[0] - A[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
-      return `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" transform="rotate(${ang.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})" text-anchor="middle" dy="4" font-size="${v.r >= 3 ? 15 : 13}" fill="${v.r >= 3 ? "#cbd5e1" : "#94a3b8"}" stroke="#0b1124" stroke-width="4" paint-order="stroke" font-family="Geist,Arial,sans-serif">${nm(n).replace(/[&<>]/g, "")}</text>`;
+      return `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" transform="rotate(${ang.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)})" text-anchor="middle" dy="4" font-size="${v.r >= 3 ? 15 : 13}" fill="${v.r >= 3 ? "#cfd2d8" : "#94a3b8"}" stroke="#0b1124" stroke-width="4" paint-order="stroke" font-family="Geist,Arial,sans-serif">${nm(n).replace(/[&<>]/g, "")}</text>`;
     }).join("");
     const mid = g.closed.slice().sort((a, b) => b.length - a.length)[0]; const mp = P(mid[Math.floor(mid.length / 2)]);
     s += `<g>${labels}</g>`;
-    s += `<g transform="translate(${Math.min(W - 10, Math.max(10, mp[0])).toFixed(1)},${Math.max(30, mp[1]).toFixed(1)})"><rect x="-6" y="-34" rx="9" width="${Math.round(label.length * 8.8 + 38)}" height="26" fill="#a78bfa"/><text x="8" y="-16" font-size="14" font-weight="700" fill="#1e1b4b" font-family="Geist,Arial,sans-serif">🚧 ${label.replace(/[&<>]/g, "")}</text></g>`;
+    s += `<g transform="translate(${Math.min(W - 10, Math.max(10, mp[0])).toFixed(1)},${Math.max(30, mp[1]).toFixed(1)})"><rect x="-6" y="-34" rx="9" width="${Math.round(label.length * 8.8 + 38)}" height="26" fill="#9a8fd1"/><text x="8" y="-16" font-size="14" font-weight="700" fill="#1e1b4b" font-family="Geist,Arial,sans-serif">🚧 ${label.replace(/[&<>]/g, "")}</text></g>`;
     el.innerHTML = `<div class="smap"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Mapa: ${label.replace(/"/g, "")} i okolne ulice">${s}</svg><div class="smctl"><button type="button" data-z="1.4" aria-label="Uvećaj">+</button><button type="button" data-z="0.7" aria-label="Umanji">−</button><button type="button" data-z="0" aria-label="Vrati prikaz">⟲</button></div><div class="smattr">© OpenStreetMap saradnici</div></div>`;
     zoomable(el.querySelector("svg"), W, H, el.querySelector(".smctl"));
   }
