@@ -1,6 +1,6 @@
 // Service worker: rad bez interneta (poslednji poznati podaci) i obaveštenja.
-const VERSION = "bsv-15";
-const SHELL = ["/", "/index.html", "/app.js", "/streetmap.js", "/addr.js", "/qr.js", "/manifest.webmanifest", "/icons/icon-192.png", "/data/snapshot.json"];
+const VERSION = "bsv-16";
+const SHELL = ["/", "/index.html", "/app.js", "/streetmap.js", "/addr.js", "/sr.js", "/bgmap.js", "/qr.js", "/manifest.webmanifest", "/icons/icon-192.png", "/data/snapshot.json"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
