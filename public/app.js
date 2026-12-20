@@ -325,7 +325,7 @@ async function histFor(w){
   if(w in HIST)return;
   if(!apiOK){HIST[w]=histLocal(w);return} // pregled bez servera: iz podataka koje sajt već ima
   HIST[w]=null;
-  try{const r=await fetch("/api/history?days=30&q="+encodeURIComponent(w));if(r.ok&&/json/.test(r.headers.get("content-type")||""))HIST[w]=await r.json()}catch(e){}
+  try{const r=await fetch("/api/history?days=90&q="+encodeURIComponent(w));if(r.ok&&/json/.test(r.headers.get("content-type")||""))HIST[w]=await r.json()}catch(e){}
   watchUI();
 }
 // isto pravilo kao lib/history.mjs (countFor)
@@ -335,21 +335,31 @@ function histLocal(w){
   for(const x of D){if(x.k==="r"||x.date>TODAY||!hitWatch(x,w))continue;const k=[x.date,x.k,x.o,x.t].join("|");if(seen.has(k))continue;seen.add(k);hits.push(x)}
   const byKind={e:0,w:0,h:0},hours={e:0,w:0,h:0};for(const x of hits){byKind[x.k]++;const h=hoursOf(x.t);if(h)hours[x.k]+=h}
   const since=D.filter(x=>x.k!=="r"&&!x.to).map(x=>x.date).filter(d=>d<=TODAY).sort()[0]||TODAY;
-  return{total:hits.length,byKind,hours,since,local:true};
+  const faults=hits.filter(x=>x.s==="k").length,r={total:hits.length,byKind,hours,since,faults,planned:hits.length-faults,local:true};
+  r.score=streetScore(r);return r;
 }
+// ocena ulice kao u školi, isto pravilo kao lib/score.mjs
+const GRADES=[[5,"odličan",0],[4,"vrlo dobar",4],[3,"dobar",8],[2,"dovoljan",14],[1,"nedovoljan",Infinity]];
+function streetScore(h){const hr=Object.values(h.hours||{}).reduce((a,b)=>a+(b||0),0);const p=Math.round(((h.faults||0)*2+(h.planned||0)+hr/6)*10)/10;const[g,word]=GRADES.find(x=>p<=x[2]);return{grade:g,word,points:p}}
+const pl=(n,a,b,c)=>{const t=n%10,h=n%100;return n+" "+(t===1&&h!==11?a:t>=2&&t<=4&&(h<12||h>14)?b:c)};
+const fmtDur=m=>{if(m<60)return Math.max(5,Math.round(m/5)*5)+" min";const h=Math.floor(m/60),r=Math.round((m%60)/15)*15;return r===60?(h+1)+" h":h+" h"+(r?" "+r+" min":"")};
 const fmtH=h=>(Math.round(h*10)/10).toLocaleString("sr-Latn-RS")+" h";
 const ddmm=iso=>iso.split("-").reverse().slice(0,2).map(Number).join(". ")+".";
 function histText(w,h){
-  const per=h.since&&h.since>addDays(-29)?`od ${ddmm(h.since)}`:"u poslednjih 30 dana";
+  const per=h.since&&h.since>addDays(-89)?`od ${ddmm(h.since)}`:"u poslednjih 90 dana";
   const parts=[["e","struje"],["w","vode"],["h","grejanja"]].filter(([k])=>h.byKind?.[k]).map(([k,n])=>{const c=h.byKind[k];return`${c===1?"jednom":c+" puta"} bez ${n}${h.hours?.[k]?` (ukupno ${fmtH(h.hours[k]).replace(" h"," sati")})`:""}`});
-  return parts.length?`Ulica ${w} je ${per} bila ${parts.join(", ")}.`:`Ulica ${w} ${per} nije imala najavljeno isključenje struje, vode ni grejanja.`;
+  const sc=h.score||streetScore(h);
+  return parts.length?`Ulica ${w} je ${per} bila ${parts.join(", ")}. Ocena ulice: ${sc.grade} (${sc.word}).`:`Ulica ${w} ${per} nije imala najavljeno isključenje struje, vode ni grejanja.`;
 }
-// istorija za jednu ulicu; ne prikazuje se kad su svi brojevi nula
+// ocena ulice iz istorije: kvar se računa dvostruko, planirano jednom, plus sati bez struje, vode ili grejanja
 function histCard(w,i){const h=HIST[w];if(!h)return"";const k=h.byKind||{},H=h.hours||{};
-  if(!((k.e||0)+(k.w||0)+(k.h||0)))return"";
-  const per=h.since&&h.since>addDays(-29)?`od ${ddmm(h.since)}`:"poslednjih 30 dana";
+  const sc=h.score||streetScore(h);const tot=(k.e||0)+(k.w||0)+(k.h||0);
+  const per=h.since&&h.since>addDays(-89)?`od ${ddmm(h.since)}`:"poslednjih 90 dana";
+  if(!tot)return `<p class="scq"><b class="gr g5">5</b><span>Ocena ulice: <strong>odličan</strong> · ${esc(per)} bez ijednog isključenja</span></p>`;
+  const hrs=Math.round(((H.e||0)+(H.w||0)+(H.h||0)));
+  const why=[h.faults?pl(h.faults,"kvar","kvara","kvarova"):"",h.planned?pl(h.planned,"planirano isključenje","planirana isključenja","planiranih isključenja"):"",hrs?"ukupno oko "+pl(hrs,"sat","sata","sati"):""].filter(Boolean).join(", ");
   const cell=(x,lbl)=>`<div><b>${k[x]||0}<em>×</em></b><span>bez ${lbl}</span><small>${H[x]?"ukupno "+fmtH(H[x]):k[x]?"vreme nije navedeno":"—"}</small></div>`;
-  return `<div class="hcard"><div class="hh"><b>Ranije</b><span>${esc(per)}</span></div><div class="hn">${cell("e","struje")}${cell("w","vode")}${cell("h","grejanja")}</div><button type="button" class="cp hshare" data-i="${i}">Podeli</button></div>`}
+  return `<div class="hcard"><div class="hh"><b>Ocena ulice</b><span>${esc(per)}</span></div><div class="sc"><b class="gr g${sc.grade}">${sc.grade}</b><div><strong>${esc(sc.word)}</strong><small>${esc(why)}</small></div></div><div class="hn">${cell("e","struje")}${cell("w","vode")}${cell("h","grejanja")}</div><button type="button" class="cp hshare" data-i="${i}">Podeli</button></div>`}
 // kućni brojevi iz teksta objave za praćenu ulicu: "Mirijevski venac 29, 31–35"
 function srcNums(x,w){
   const{street}=Addr.splitWatch(w);const g=AD(x);
@@ -357,14 +367,40 @@ function srcNums(x,w){
   for(const seg of String(x.u).split(/\s[–-]\s|;|,(?!\s*\d)/)){const t=seg.trim();if(/\d/.test(t)&&sameStreet(t,street))return t.length>90?t.slice(0,90)+"…":t}
   return "";
 }
+// "kad se vraća": kraj iz objave ("08:00–15:00", "do 22:00"), a kad ga nema, koliko takvi kvarovi obično traju
+let TYP={};
+const typFor=(k,c,o)=>TYP[[k,c,String(o||"").toLowerCase()].join("|")]||TYP[[k,c].join("|")]||null;
+function etaText(x){
+  const p=String(x.t).split("–");const end=p.length===2?mins(p[1]):/^do/.test(x.t)?mins(x.t):null;
+  const n=new Date(),now=n.getHours()*60+n.getMinutes();
+  if(end!==null&&end>now)return`Vraća se oko ${String(Math.floor(end/60)).padStart(2,"0")}:${String(end%60).padStart(2,"0")}, za ${fmtDur(end-now)}`;
+  const t=typFor(x.k,x.c,x.o);return t?`Bez roka u objavi. Po prijavama komšija ovakav kvar obično traje oko ${fmtDur(t.min)}`:"";
+}
+// jedan dodir "nemam struju" za praćenu ulicu; opština se uzima iz objava za tu ulicu ili iz ranije prijave
+let WMETA={};try{WMETA=JSON.parse(localStorage.getItem("bsv-wmeta")||"{}")}catch(e){}
+let MYTAP={};try{MYTAP=JSON.parse(localStorage.getItem("bsv-mytap")||"{}")}catch(e){}
+function placeOf(w){
+  if(WMETA[w])return WMETA[w];
+  const cnt={};for(const x of D){if(x.k==="r"||!hitWatch(x,w))continue;const k=x.c+"|"+x.o;cnt[k]=(cnt[k]||0)+1}
+  const best=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];if(!best)return null;const[c,o]=best[0].split("|");return{c,o};
+}
+const KB={e:["Struju","Struja se vratila"],w:["Vodu","Voda se vratila"],h:["Grejanje","Grejanje se vratilo"]};
+function tapRow(w,i){
+  const pl0=placeOf(w),u=streetOf(w);
+  const cl=pl0?REP.filter(r=>r.c===pl0.c&&norm(r.o)===norm(pl0.o)&&norm(r.u)===norm(u)):[];
+  const info=cl.map(r=>{const t=typFor(r.k,r.c,r.o);return `<small class="tapi"><span class="dot ${r.k}" aria-hidden="true"></span>${esc(pl(r.n,"komšija javlja","komšije javljaju","komšija javlja"))} da nema ${esc({e:"struje",w:"vode",h:"grejanja"}[r.k])} · prva prijava ${esc(ago(r.first||r.last))}${r.back?` · kod ${r.back} se vratilo`:""}${t?` · obično traje oko ${esc(fmtDur(t.min))}`:""}</small>`}).join("");
+  const btns=["e","w","h"].map(k=>{const key=pl0?ckey({k,c:pl0.c,o:pl0.o,u}):"";const mine=key&&MYTAP[key]&&Date.now()-MYTAP[key].t<6*3600e3;
+    return mine?(MYTAP[key].back?`<button type="button" class="tb done" disabled>✓ ${esc(KB[k][1])}</button>`:`<button type="button" class="tb bk" data-i="${i}" data-k="${k}">${esc(KB[k][1])}</button>`):`<button type="button" class="tb" data-i="${i}" data-k="${k}">${esc(KB[k][0])}</button>`}).join("");
+  return `<div class="tap"><div class="tapb"><span>Nemaš sada?</span>${btns}</div>${info}</div>`;
+}
 // rezultat za jednu praćenu ulicu: naslov (ulica i grad), najave sa brojevima iz objave, istorija
 function watchBlock(w,i){
   const hits=D.filter(x=>(x.to||x.date)>=TODAY&&hitWatch(x,w)&&status(x).c!=="done").sort((a,b)=>a.date.localeCompare(b.date)||String(a.t).localeCompare(String(b.t)));
   const places=[...new Set(hits.map(x=>x.c==="rs"?(x.ogr||x.o):NM[x.c]))];
   const when=x=>x.to?(x.date<=TODAY?"u toku":"od "+longDate(x.date)):x.date===TODAY?"danas":longDate(x.date);
-  const lines=hits.map(x=>{const n=srcNums(x,w);return `<div class="wl"><span class="dot ${x.k}" aria-hidden="true"></span><div><strong>${esc(KN[x.k])}</strong> ${esc(when(x))} ${esc(x.t)} · ${esc(x.o)}${x.k==="r"?" · "+esc(x.u):""}${n?`<small class="wn">${esc(n)}</small>`:""}</div></div>`}).join("");
-  if(!hits.length)return `<p class="wq"><b>${esc(w)}</b> · ništa u naredna 4 dana</p>${histCard(w,i)}`;
-  return `<div class="wgrp${hits.length?" bad":""}"><div class="wh"><b>${esc(w)}</b>${places.length?`<span>${esc(places.join(", "))}</span>`:""}</div>${lines||`<p class="wnone">Nema najavljenih isključenja u naredna 4 dana.</p>`}${histCard(w,i)}</div>`;
+  const lines=hits.map(x=>{const n=srcNums(x,w);const e=x.k!=="r"&&x.date===TODAY&&status(x).c==="live"?etaText(x):"";return `<div class="wl"><span class="dot ${x.k}" aria-hidden="true"></span><div><strong>${esc(KN[x.k])}</strong> ${esc(when(x))} ${esc(x.t)} · ${esc(x.o)}${x.k==="r"?" · "+esc(x.u):""}${e?`<small class="eta">${esc(e)}</small>`:""}${n?`<small class="wn">${esc(n)}</small>`:""}</div></div>`}).join("");
+  if(!hits.length)return `<div class="wq2"><p class="wq"><b>${esc(w)}</b> · ništa u naredna 4 dana</p>${tapRow(w,i)}</div>${histCard(w,i)}`;
+  return `<div class="wgrp${hits.length?" bad":""}"><div class="wh"><b>${esc(w)}</b>${places.length?`<span>${esc(places.join(", "))}</span>`:""}</div>${lines||`<p class="wnone">Nema najavljenih isključenja u naredna 4 dana.</p>`}${tapRow(w,i)}${histCard(w,i)}</div>`;
 }
 function watchUI(){
   $("#chips").innerHTML=watch.map((w,i)=>`<span class="chip">${esc(w)}<button data-i="${i}" aria-label="Ukloni ${esc(w)}">×</button></span>`).join("");
@@ -388,7 +424,7 @@ function drawDial(){
     const s=+m[1]*60+ +m[2];let e=+m[3]*60+ +m[4];if(e<=s)e=1440;const[r,c]=LANE[x.k];h+=`<path class="ln" pathLength="1" d="${arc(s,Math.min(e,1439.9),r)}" stroke="${c}" stroke-opacity=".28"/>`}
   const n=new Date(),nm=n.getHours()*60+n.getMinutes();
   if(nm>1)h+=`<path class="past" pathLength="1" d="${arc(0,nm,292)}"/>`;
-  const[hx1,hy1]=pt(nm,196),[hx2,hy2]=pt(nm,292),[tx,ty]=pt(nm,328);
+  const[hx1,hy1]=pt(nm,196),[hx2,hy2]=pt(nm,292);let[tx,ty]=pt(nm,328);tx=Math.min(Math.max(+tx,34),566).toFixed(1);
   h+=`<g class="nowg" style="--a:${(-nm/4).toFixed(1)}deg"><line class="hand" x1="${hx1}" y1="${hy1}" x2="${hx2}" y2="${hy2}"/><circle class="nowdot" cx="${hx2}" cy="${hy2}" r="4"/></g><text class="nowlbl" x="${tx}" y="${+ty-9}">sada</text><text class="nowtxt" x="${tx}" y="${+ty+8}">${n.toLocaleTimeString("sr-Latn-RS",{hour:"2-digit",minute:"2-digit"})}</text>`;
   el.innerHTML=h;
 }
@@ -404,6 +440,15 @@ $("#kinds").addEventListener("click",e=>{const b=e.target.closest(".kb");if(!b)r
 $("#q").addEventListener("input",e=>{q=e.target.value.trim();list()});
 $("#wf").addEventListener("submit",e=>{e.preventDefault();const v=$("#wi").value.trim();if(v&&!watch.includes(v)){watch.push(v);save();pushSync();track("dodata-ulica")}$("#wi").value="";all();pushUI()});
 $("#alert").addEventListener("click",e=>{if(e.target.id==="toRep"){e.preventDefault();repOpen=true;renderReports();$("#reports").scrollIntoView({behavior:RM?"auto":"smooth"});const w=watch[watch.length-1]||"";setTimeout(()=>{const ru=$("#ru");if(ru){ru.value=w.split(",")[0];ru.focus()}},300)}});
+$("#alert").addEventListener("click",async e=>{const b=e.target.closest(".tb");if(!b||b.disabled)return;
+  const w=watch[+b.dataset.i],k=b.dataset.k,back=b.classList.contains("bk");if(!w)return;
+  const p=placeOf(w),u=streetOf(w);
+  if(!p){repOpen=true;rk=k;renderReports();$("#reports").scrollIntoView({behavior:RM?"auto":"smooth"});setTimeout(()=>{const ru=$("#ru");if(ru){ru.value=u;($("#ro")||ru).focus()}},300);toast("Izaberi opštinu, posle je zapamtimo");return}
+  b.disabled=true;
+  try{await sendReport({k,c:p.c,o:p.o,u,...(back?{back:true}:{})});const key=ckey({k,c:p.c,o:p.o,u});MYTAP[key]={t:back&&MYTAP[key]?MYTAP[key].t:Date.now(),back};try{localStorage.setItem("bsv-mytap",JSON.stringify(MYTAP))}catch(err){}
+    if(back)toast("Hvala, zabeleženo da se vratilo");}
+  catch(err){toast(err.message);b.disabled=false}
+  watchUI();renderReports()});
 $("#chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;watch.splice(+b.dataset.i,1);save();pushSync();all();pushUI()});
 $("#list").addEventListener("click",async e=>{
   const j=e.target.closest(".jump");if(j){day=j.dataset.d;all();$("#spisak").scrollIntoView({behavior:RM?"auto":"smooth"});return}
@@ -433,11 +478,11 @@ const streetOf=u=>String(u).replace(/\s+\d+[\p{L}]?(\s*[-/]\s*\d+)?$/u,"").repla
 const ckey=r=>[r.k,r.c,norm(r.o),norm(streetOf(r.u))].join("|");
 const ago=t=>{const m=Math.max(1,Math.round((Date.now()-t)/60000));return m<60?`pre ${m} min`:`pre ${Math.floor(m/60)} h ${m%60?m%60+" min":""}`};
 function localList(){let l=[];try{l=JSON.parse(localStorage.getItem("bsv-local-reports")||"[]")}catch(e){}return l.filter(r=>Date.now()-r.t<3*3600e3)}
-function localSummary(){const g=new Map();for(const r of localList()){const k=ckey(r);const x=g.get(k)||{key:k,k:r.k,c:r.c,o:r.o,u:streetOf(r.u),n:0,last:0};x.n++;x.last=Math.max(x.last,r.t);g.set(k,x)}return[...g.values()].sort((a,b)=>b.n-a.n||b.last-a.last)}
+function localSummary(){const g=new Map();for(const r of localList()){const k=ckey(r);const x=g.get(k)||{key:k,k:r.k,c:r.c,o:r.o,u:streetOf(r.u),n:0,back:0,first:Infinity,last:0};if(r.back)x.back++;else{x.n++;x.first=Math.min(x.first,r.t);x.last=Math.max(x.last,r.t)}g.set(k,x)}return[...g.values()].filter(x=>x.n).sort((a,b)=>b.n-a.n||b.last-a.last)}
 async function loadReports(){
-  try{const r=await fetch("/api/reports",{cache:"no-store"});if(!r.ok||!/json/.test(r.headers.get("content-type")||""))throw 0;REP=(await r.json()).clusters||[];repMode="api"}
+  try{const r=await fetch("/api/reports",{cache:"no-store"});if(!r.ok||!/json/.test(r.headers.get("content-type")||""))throw 0;const j=await r.json();REP=j.clusters||[];TYP=j.typical||{};repMode="api"}
   catch(e){repMode="local";REP=localSummary()}
-  renderReports();
+  renderReports();watchUI();
 }
 async function sendReport(r){
   repErr="";
@@ -445,10 +490,10 @@ async function sendReport(r){
     const res=await fetch("/api/reports",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(r)});
     const j=await res.json().catch(()=>({}));if(!res.ok)throw new Error(j.error||"Prijava nije poslata. Pokušaj ponovo.");REP=j.clusters||REP;
   }else{
-    const l=localList();if(!l.some(x=>ckey(x)===ckey(r)))l.push({...r,t:Date.now()});try{localStorage.setItem("bsv-local-reports",JSON.stringify(l))}catch(e){}REP=localSummary();
+    const l=localList();if(!l.some(x=>ckey(x)===ckey(r)&&!!x.back===!!r.back))l.push({...r,t:Date.now()});try{localStorage.setItem("bsv-local-reports",JSON.stringify(l))}catch(e){}REP=localSummary();
   }
-  myRep.push(ckey(r));try{localStorage.setItem("bsv-myrep",JSON.stringify(myRep.slice(-50)))}catch(e){}
-  toast("Hvala! Prijava je zabeležena.");track("prijava")
+  if(!r.back){myRep.push(ckey(r));try{localStorage.setItem("bsv-myrep",JSON.stringify(myRep.slice(-50)))}catch(e){}}
+  if(!r.back)toast("Hvala, prijava je zabeležena");track(r.back?"vratilo-se":"prijava")
 }
 function placeField(){
   if(PLACES[city])return `<select id="ro" aria-label="Opština ili mesto">${PLACES[city].map(p=>`<option>${esc(p)}</option>`).join("")}</select>`;
@@ -466,7 +511,7 @@ function renderReports(){
     ${repErr?`<p class="rerr">${esc(repErr)}</p>`:""}
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="btn">Pošalji prijavu</button><span class="note">Anonimno. Prijave nestaju posle nekoliko sati.${repMode==="local"?" Probni režim: prijave vidiš samo ti.":""}</span></div>
   </form>
-  <div class="rlist">${v.length?v.map(x=>{const me=done.has(x.key||ckey(x));return `<div class="rrow"><span class="cnt" style="color:${KC[x.k]}">${x.n}</span><div><b>Nema: ${esc(KN[x.k].toLowerCase())} · ${esc(x.u)}</b><small>${esc(x.o)} · ${x.n===1?"1 prijava":x.n+" prijava"} · poslednja ${ago(x.last)}</small></div><button class="plus" data-key="${esc(x.key||ckey(x))}" ${me?"disabled":""}>${me?"✓ Prijavljeno":"Nemam ni ja +1"}</button></div>`}).join(""):`<p class="note" style="margin:0">Trenutno nema prijava (${esc({bg:"Beograd",ns:"Novi Sad",rs:"ostatak Srbije"}[city])}, poslednja 3 sata).</p>`}</div>`;
+  <div class="rlist">${v.length?v.map(x=>{const me=done.has(x.key||ckey(x));return `<div class="rrow"><span class="cnt" style="color:${KC[x.k]}">${x.n}</span><div><b>Nema: ${esc(KN[x.k].toLowerCase())} · ${esc(x.u)}</b><small>${esc(x.o)} · ${x.n===1?"1 prijava":x.n+" prijava"} · poslednja ${ago(x.last)}${x.back?` · kod ${x.back} se vratilo`:""}${(()=>{const t=typFor(x.k,x.c,x.o);return t?` · obično traje oko ${esc(fmtDur(t.min))}`:""})()}</small></div>${me?`<button class="plus bk" data-key="${esc(x.key||ckey(x))}">Vratilo se</button>`:`<button class="plus" data-key="${esc(x.key||ckey(x))}">Nemam ni ja +1</button>`}</div>`}).join(""):`<p class="note" style="margin:0">Trenutno nema prijava (${esc({bg:"Beograd",ns:"Novi Sad",rs:"ostatak Srbije"}[city])}, poslednja 3 sata).</p>`}</div>`;
 }
 $("#alert").addEventListener("click",async e=>{const b=e.target.closest(".hshare");if(!b)return;const w=watch[+b.dataset.i],h=HIST[w];if(!h)return;
   const url=location.origin+location.pathname,text=histText(w,h)+" Proveri svoju ulicu:";track("podeljena-istorija");
@@ -475,13 +520,16 @@ $("#alert").addEventListener("click",async e=>{const b=e.target.closest(".hshare
 $("#reports").addEventListener("click",async e=>{
   if(e.target.closest("#ropen")){repOpen=!repOpen;repErr="";renderReports();if(repOpen)$("#ru").focus();return}
   const kb=e.target.closest(".kpick button");if(kb){rk=kb.dataset.k;$("#reports").querySelectorAll(".kpick button").forEach(b=>b.setAttribute("aria-pressed",b===kb));return}
-  const p=e.target.closest(".plus");if(p&&!p.disabled){const x=REP.find(r=>(r.key||ckey(r))===p.dataset.key);if(!x)return;p.disabled=true;try{await sendReport({k:x.k,c:x.c,o:x.o,u:x.u})}catch(err){toast(err.message);p.disabled=false}renderReports()}
+  const p=e.target.closest(".plus");if(p&&!p.disabled){const x=REP.find(r=>(r.key||ckey(r))===p.dataset.key);if(!x)return;p.disabled=true;const back=p.classList.contains("bk");
+    try{await sendReport({k:x.k,c:x.c,o:x.o,u:x.u,...(back?{back:true}:{})});if(back){toast("Hvala, zabeleženo da se vratilo");myRep=myRep.filter(k=>k!==ckey(x));try{localStorage.setItem("bsv-myrep",JSON.stringify(myRep))}catch(err){}}}catch(err){toast(err.message);p.disabled=false}renderReports();watchUI()}
 });
 $("#reports").addEventListener("submit",async e=>{
   e.preventDefault();const o=$("#ro").value.trim(),u=$("#ru").value.trim();
   if(o.length<2||streetOf(u).length<3){repErr="Upiši mesto i ulicu.";renderReports();return}
   const btn=e.target.querySelector(".btn");btn.disabled=true;
-  try{await sendReport({k:rk,c:city,o,u});repOpen=false}catch(err){repErr=err.message}
+  try{await sendReport({k:rk,c:city,o,u});repOpen=false;
+    const w=watch.find(x=>norm(streetOf(x))===norm(streetOf(u)));if(w){WMETA[w]={c:city,o};MYTAP[ckey({k:rk,c:city,o,u:streetOf(u)})]={t:Date.now()};try{localStorage.setItem("bsv-wmeta",JSON.stringify(WMETA));localStorage.setItem("bsv-mytap",JSON.stringify(MYTAP))}catch(err){}watchUI()}
+  }catch(err){repErr=err.message}
   renderReports();
 });
 setInterval(()=>{if(repMode==="api"&&!repOpen)loadReports()},120000);
