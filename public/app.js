@@ -85,22 +85,49 @@ $("#rivers").innerHTML=RIV.map((r,i)=>`<path class="river" d="${path(r)}" stroke
 // Beograd po opštinama: boja = vrsta koja preovlađuje, jače = više isključenja; klik otvara spisak te opštine
 let mview=null;
 const mv=()=>mview||(city==="bg"?"bg":"rs");
+// uvećan centar grada: male opštine (Stari grad, Vračar, Savski venac…) dobijaju svoje ime
+const BGI={x:150,y:136,w:73,h:70,s:1.55,X:-6,Y:-2};
+// mesta natpisa u uvećanju (koordinate mape), da se ne preklapaju i ne sednu na reku
+const BGL={"Novi Beograd":[152,153,"start"],"Stari Grad":[192,143.5,"middle"],"Vračar":[195,158,"middle"],"Savski Venac":[177,172,"middle"],"Zvezdara":[221,187,"end"],"Rakovica":[181,198,"middle"]};
 function drawBG(){
   const g=$("#bgo");if(!g||!window.BGO)return;
   const m={};D.filter(x=>x.c==="bg"&&on(x,day)&&(!kind||x.k===kind)&&BGO[x.o]).forEach(x=>{const p=(m[x.o]=m[x.o]||{n:0,r:0,k:{},live:0});if(counted(x,day))p.n++;else p.r++;p.k[x.k]=(p.k[x.k]||0)+1;if(day===TODAY&&status(x).c==="live")p.live++});
   const isk=n=>n%10===1&&n%100!==11?"isključenje":"isključenja";
-  g.innerHTML=Object.entries(BGO).sort((a,b)=>b[1].a-a[1].a).map(([o,z])=>{const p=m[o];const n=p?p.n+p.r:0;
-    const ks=p?Object.keys(p.k).sort((a,b)=>(a==="r")-(b==="r")||p.k[b]-p.k[a]):[];const col=ks.length?KC[ks[0]]:"#1b1d23";
-    const op=n?Math.min(.22+.12*n,.7):1;const[cx,cy]=z.c;const big=z.a>=2500;
-    const cnt=p?(p.n?`${p.n} ${isk(p.n)}`:"radovi na putu"):"";
-    const lbl=big?`<text class="on" x="${cx}" y="${cy-(n?3:0)}">${esc(o)}</text>${n?`<text class="on s" x="${cx}" y="${cy+9}">${esc(cnt)}</text>`:""}`:(n?`<circle class="bub" cx="${cx}" cy="${cy}" r="7.5" fill="${col}"/><text class="bubn" x="${cx}" y="${cy}">${n}</text>`:"");
-    const pulse=p&&p.live&&!RM?`<circle class="pulse" cx="${cx}" cy="${cy}" r="6" stroke="${col}"><animate attributeName="r" values="6;20" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="2.4s" repeatCount="indefinite"/></circle>`:"";
-    return `<g class="op${fo===o?" sel":""}" tabindex="0" role="button" data-o="${esc(o)}" aria-label="${esc(o)}: ${esc(cnt||"nema najava")}"><title>${esc(o)}${cnt?": "+esc(cnt):""}</title><path d="${z.d}" fill="${col}" fill-opacity="${op}"/>${pulse}${lbl}</g>`}).join("");
+  const info=o=>{const p=m[o];const n=p?p.n+p.r:0;const ks=p?Object.keys(p.k).sort((a,b)=>(a==="r")-(b==="r")||p.k[b]-p.k[a]):[];
+    return{p,n,col:ks.length?KC[ks[0]]:null,cnt:p?(p.n?`${p.n} ${isk(p.n)}`:"radovi na putu"):""}};
+  const SG=BGO["Stari Grad"].c;const E=Object.entries(BGO).sort((a,b)=>b[1].a-a[1].a);
+  const fill=(o,z,cls,extra)=>{const{n,col,cnt}=info(o);const d=Math.hypot(z.c[0]-SG[0],z.c[1]-SG[1]);
+    return `<g class="op${n?" hit":""}${fo===o?" sel":""}${cls||""}" ${extra||`tabindex="0" role="button"`} data-o="${esc(o)}" aria-label="${esc(o)}: ${esc(cnt||"nema najava")}" style="--d:${Math.round(Math.min(d*2.6,520))}ms${col?";--c:"+col:""}"><title>${esc(o)}${cnt?": "+esc(cnt):""}</title><path d="${z.d}" fill="${col||"#1a1c21"}" fill-opacity="${n?Math.min(.3+.1*n,.72):1}"/></g>`};
+  const rivers=s=>Object.entries(window.BGR||{}).map(([k,d])=>`<path class="rv ${k}" d="${d}" pathLength="1"${s?` stroke-width="${(k==="dunav"?3.2:2.4)/s}"`:""}/>`).join("");
+  const clip=`<clipPath id="bgclip">${E.map(([,z])=>`<path d="${z.d}"/>`).join("")}</clipPath>`;
+  let h=clip+`<g class="fills">${E.map(([o,z])=>fill(o,z)).join("")}</g><g class="rivers" clip-path="url(#bgclip)">${rivers()}</g>`;
+  // natpisi i brojevi iznad svega, da ih susedna opština ne preseče
+  let L="";
+  for(const[o,z]of E){const{p,n,col,cnt}=info(o);const[cx,cy]=z.c;
+    if(p&&p.live&&!RM)L+=`<circle class="pulse" cx="${cx}" cy="${cy}" r="6" stroke="${col}"><animate attributeName="r" values="6;20" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="2.4s" repeatCount="indefinite"/></circle>`;
+    if(z.a>=2500)L+=`<text class="on${n?" hit":""}" x="${cx}" y="${cy-(n?3:0)}">${esc(o)}</text>${n?`<text class="on s" x="${cx}" y="${cy+9}" style="fill:${col}">${esc(cnt)}</text>`:""}`;
+    else if(n)L+=`<circle class="bub" cx="${cx}" cy="${cy}" r="6.5" fill="${col}"/><text class="bubn" x="${cx}" y="${cy}">${n}</text>`}
+  // okvir uvećanog dela na mapi i sam uvećan centar dole levo
+  const I=BGI,S=I.s;
+  h+=`<g class="lbls">${L}</g><rect class="izone" x="${I.x}" y="${I.y}" width="${I.w}" height="${I.h}" rx="3"/>`;
+  let IL="";
+  for(const[o,z]of E){if(z.a>=2500)continue;const{n,col}=info(o);const[cx,cy]=z.c;const p=BGO[o];
+    const short={"Stari Grad":"Stari grad","Savski Venac":"Savski venac","Novi Beograd":"Novi Beograd"}[o]||o;
+    const[lx,ly,an]=BGL[o]||[cx,cy,"middle"];
+    IL+=`<text class="in${n?" hit":""}" x="${lx}" y="${ly-(n?2.4:0)}" text-anchor="${an}" font-size="${(8.5/S).toFixed(2)}">${esc(short)}</text>${n?`<text class="in s" x="${lx}" y="${ly+5.4}" text-anchor="${an}" font-size="${(8/S).toFixed(2)}" style="fill:${col}">${n}</text>`:""}`}
+  h+=`<g class="inset" transform="translate(${I.X} ${I.Y})"><rect class="iframe" x="-1" y="-1" width="${I.w*S+2}" height="${I.h*S+2}" rx="6"/><text class="ittl" x="2" y="-5">Centar</text><svg x="0" y="0" width="${I.w*S}" height="${I.h*S}" viewBox="${I.x} ${I.y} ${I.w} ${I.h}" overflow="hidden"><g class="fills">${E.map(([o,z])=>fill(o,z,"",`tabindex="-1" aria-hidden="true"`)).join("")}</g><g class="rivers">${rivers(S)}</g>${IL}</svg></g>`;
+  g.innerHTML=h;
   const w=document.querySelector(".mapwrap");if(w){w.classList.toggle("v-bg",mv()==="bg");w.classList.toggle("v-rs",mv()!=="bg")}
   setSeg("#mview",mv(),"v");
 }
+// ulazak mape: opštine se slažu od centra ka obodu, reke se iscrtaju, sat se okrene do sadašnjeg trenutka
+let mapIn=false;
+function mapEnter(){
+  if(RM)return;const w=document.querySelector(".mapwrap");if(!w)return;
+  w.classList.remove("enter");void w.offsetWidth;w.classList.add("enter");clearTimeout(mapEnter.t);mapEnter.t=setTimeout(()=>w.classList.remove("enter"),2600);
+}
 function drawMap(){
-  drawBG();
+  drawBG();if(D.length&&!mapIn){mapIn=true;mapEnter()}
   const m={};
   D.filter(x=>on(x,day)&&(!kind||x.k===kind)).forEach(x=>{const key=x.c==="rs"?x.o:x.c;const c=x.c==="rs"?LLn[norm(x.o)]:LL[key];if(!c)return;const p=(m[key]=m[key]||{key,c,n:0,r:0,k:{},city:x.c,live:0});
     if(counted(x,day))p.n++;else p.r++;p.k[x.k]=(p.k[x.k]||0)+1;if(day===TODAY&&status(x).c==="live")p.live++});
@@ -109,33 +136,73 @@ function drawMap(){
   const top=new Set(),placed=[];
   pts.slice().sort((a,b)=>(a.city==="rs")-(b.city==="rs")||b.n-a.n).forEach(p=>{const[x,y]=PJ(p.c[0],p.c[1]);if(p.city==="rs"&&(p.n<2||top.size>=4))return;if(placed.some(([a,b])=>Math.abs(a-x)<64&&Math.abs(b-y)<26))return;placed.push([x,y]);top.add(p.key)});
   const isk=n=>n%10===1&&n%100!==11?"isključenje":"isključenja";
-  $("#spots").innerHTML=pts.map(p=>{
+  $("#spots").innerHTML=pts.map((p,i)=>{
     const[x,y]=PJ(p.c[0],p.c[1]);const ks=Object.keys(p.k).sort((a,b)=>(a==="r")-(b==="r")||p.k[b]-p.k[a]);const col=KC[ks[0]];const r=4+2.2*Math.sqrt(p.n+p.r);
     const name=NM[p.key]||p.key;const big=top.has(p.key);const cnt=p.n?`${p.n} ${isk(p.n)}`:"radovi na putu";
     // prsten koji se širi = isključenje u toku sada (jedina animacija na mapi)
-    return `<g class="spot${p.city===city?"":" dim"}" tabindex="0" role="button" data-c="${p.city}" data-o="${esc(p.city==="rs"?p.key:"")}" aria-label="${esc(name)}: ${esc(cnt)}${p.live?`, ${p.live} u toku sada`:""}">
+    return `<g class="spot${p.city===city?"":" dim"}" style="--d:${Math.min(i*30,700)}ms" tabindex="0" role="button" data-c="${p.city}" data-o="${esc(p.city==="rs"?p.key:"")}" aria-label="${esc(name)}: ${esc(cnt)}${p.live?`, ${p.live} u toku sada`:""}">
       ${p.live&&!RM?`<circle class="pulse" cx="${x}" cy="${y}" r="${r.toFixed(1)}" stroke="${col}"><animate attributeName="r" values="${r.toFixed(1)};${(r*2.8).toFixed(1)}" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="2.4s" repeatCount="indefinite"/></circle>`:""}
       <circle class="core" cx="${x}" cy="${y}" r="${r.toFixed(1)}" fill="${col}"/>
       ${big?`<text class="lbl" x="${(x+r+5).toFixed(1)}" y="${(y-1).toFixed(1)}">${esc(name)}</text><text class="lbl s" x="${(x+r+5).toFixed(1)}" y="${(y+10).toFixed(1)}">${esc(cnt)}</text>`:""}
     </g>`}).join("");
 }
-// --- simulator obaveštenja na zaključanom ekranu (pravi podaci)
-let simDone=false;
-function sim(){
-  if(simDone||!D.length)return;simDone=true;
+// --- primer obaveštenja: zaključan ekran na kom stižu prava obaveštenja iz današnjih podataka
+// tri trenutka u danu: ujutru kvar na vodi i na grejanju, uveče najava za sutra
+let simOn=false,simT=0,simScenes=null;
+function simData(){
   const ok=x=>x.u.length<140&&!/^(deo|delovi|kompletno|potrošači|naselje|selo|celo)/i.test(x.u);
-  const a=D.find(x=>x.date>TODAY&&x.k==="e"&&x.c==="bg"&&ok(x))||D.find(x=>x.date>TODAY&&x.k==="e"&&ok(x))||D.find(x=>x.k==="e"&&ok(x))||D[0];
-  const w=D.find(x=>x.k==="w"&&x.s==="k"),h=D.find(x=>x.k==="h"&&x.date===TODAY);
   const KG={e:"struje",w:"vode",h:"grejanja"};
-  const msg=(x,ago)=>({t:`${x.date===TODAY?"Danas":"Sutra"} bez ${KG[x.k]} · ${x.t}`,b:`${x.o}: ${x.u.length>90?x.u.slice(0,90)+"…":x.u}`,ago});
-  const msgs=[msg(a,"sada")];if(w)msgs.push(msg(w,"pre 12 min"));if(h)msgs.push(msg(h,"pre 1 h"));
-  const card=m=>`<div class="ntf"><img src="${ROOT}icons/icon-192.png" alt=""><div><div class="nh"><span>Bez struje i vode</span><span>${esc(m.ago)}</span></div><b>${esc(m.t)}</b><p>${esc(m.b)}</p></div></div>`;
-  const chat=$("#chat");
-  if(RM){chat.innerHTML=msgs.map(card).join("");return}
-  msgs.slice().reverse().forEach((m,i)=>setTimeout(()=>chat.insertAdjacentHTML("afterbegin",card(m)),400+i*900));
+  const cut=x=>`${x.o}: ${x.u.length>84?x.u.slice(0,84).replace(/[\s,;:]+\S*$/,"")+"…":x.u}`;
+  const ok2=x=>!/^(deo|delovi|kompletno|potrošači|naselje|selo|celo)/i.test(x.u);
+  const bgFirst=(a,b)=>(b.c==="bg")-(a.c==="bg");
+  const plan=D.filter(x=>x.date>TODAY&&x.k!=="r"&&ok(x)).sort((a,b)=>(b.k==="e")-(a.k==="e")||bgFirst(a,b));
+  const kv=D.filter(x=>x.date===TODAY&&x.s==="k"&&(x.k==="w"||x.k==="h")&&ok2(x)).sort((a,b)=>bgFirst(a,b));
+  const dn=d=>{const t=new Date(d+"T12:00:00");return t.toLocaleDateString("sr-Latn-RS",{weekday:"long",day:"numeric",month:"long"})};
+  const prev=d=>{const t=new Date(d+"T12:00:00");t.setDate(t.getDate()-1);return t.toISOString().slice(0,10)};
+  const S=[],used=new Set();
+  const addP=x=>{used.add(x);S.push({row:0,time:"19:00",date:dn(prev(x.date)),t:`Sutra bez ${KG[x.k]} · ${x.t}`,b:cut(x)})};
+  const a=plan[0];if(a)addP(a);
+  // jutro: kvarovi na vodi i grejanju, po jedan od svake vrste
+  const T=["07:42","09:15"];let ti=0;
+  for(const k of ["w","h"]){const x=kv.find(y=>y.k===k);if(x)S.push({row:1,time:T[ti++],date:dn(TODAY),t:`Danas bez ${KG[x.k]} · ${x.t}`,b:cut(x)})}
+  // ako danas nema kvarova, još jedna najava druge vrste
+  for(const x of plan){if(S.length>=3)break;if(!used.has(x)&&!S.some(m=>m.t.includes(KG[x.k])))addP(x)}
+  // redom kako bi stizala tokom dana: jutarnji kvarovi, pa veče pre planiranog
+  S.sort((p,q)=>p.time.localeCompare(q.time));
+  return S;
 }
-const simObs=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){sim();if(simDone)simObs.disconnect()}},{threshold:.3});
+const ntfCard=m=>`<div class="ntf"><img src="${ROOT}icons/icon-192.png" alt="" width="34" height="34"><div><div class="nh"><span>Bez struje i vode</span><span>sada</span></div><b>${esc(m.t)}</b><p>${esc(m.b)}</p></div></div>`;
+function simShow(i){
+  const S=simScenes,m=S[i],stack=$("#chat");if(!m||!stack)return;
+  const lt=$("#lkt"),ld=$("#lkd");
+  if(lt.textContent!==m.time){lt.classList.remove("flip");void lt.offsetWidth;lt.textContent=m.time;lt.classList.add("flip")}
+  ld.textContent=cap(m.date);
+  $("#when").classList.add("live");document.querySelectorAll(".when > div").forEach((r,k)=>r.classList.toggle("on",k===m.row));
+  // stariji kartoni dobijaju vreme kad su stigli
+  stack.querySelectorAll(".ntf").forEach(c=>{const t=c.querySelector(".nh span:last-child");if(t&&c.dataset.at)t.textContent=c.dataset.at});
+  const first=[...stack.children].map(c=>c.getBoundingClientRect().top);
+  stack.insertAdjacentHTML("afterbegin",ntfCard(m));const c=stack.firstElementChild;c.dataset.at=m.time;
+  [...stack.children].slice(1).forEach((el,k)=>{const dy=first[k]-el.getBoundingClientRect().top;el.animate([{transform:`translateY(${dy}px)`},{transform:"none"}],{duration:420,easing:"cubic-bezier(.2,.8,.2,1)"})});
+  c.classList.add("arr");
+}
+function simLoop(){
+  clearTimeout(simT);if(!simOn||!simScenes||!simScenes.length)return;
+  const stack=$("#chat");let i=0;stack.innerHTML="";
+  const step=()=>{if(!simOn)return;
+    if(i<simScenes.length){simShow(i++);simT=setTimeout(step,i<simScenes.length?2600:4200)}
+    else{stack.classList.add("out");simT=setTimeout(()=>{stack.innerHTML="";stack.classList.remove("out");i=0;step()},450)}};
+  step();
+}
+function sim(){
+  if(!D.length)return;
+  if(!simScenes){simScenes=simData();$("#lock").hidden=!simScenes.length;$("#chat").style.setProperty("--n",Math.min(simScenes.length,3))}
+  if(!simScenes.length)return;
+  if(RM){const S=simScenes,l=S[S.length-1];$("#lkt").textContent=l.time;$("#lkd").textContent=cap(l.date);$("#chat").innerHTML=S.slice().reverse().map(m=>{const h=ntfCard(m);return h.replace(">sada<",`>${m.time}<`)}).join("");return}
+  if(!simOn){simOn=true;simLoop()}
+}
+const simObs=new IntersectionObserver(es=>{const v=es.some(e=>e.isIntersecting);if(v)sim();else if(simOn){simOn=false;clearTimeout(simT)}},{threshold:.25});
 simObs.observe($("#chat"));
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&simOn){simOn=false;clearTimeout(simT)}});
 
 function days(){
   $("#day").innerHTML=DAYS.map((d,i)=>`<button data-d="${d}" aria-pressed="${d===day}">${esc(dayName(d,i))}</button>`).join("");
@@ -318,11 +385,11 @@ function drawDial(){
   for(const H of [0,6,12,18]){const[x,y]=pt(H*60,240);h+=`<text x="${x}" y="${y}">${String(H).padStart(2,"0")}</text>`}
   const LANE={e:[226,"#e8b931"],w:[216,"#4fa3d1"],h:[206,"#d9725e"]};
   for(const x of D){if(x.k==="r"||!on(x,TODAY)||!LANE[x.k])continue;const m=String(x.t||"").match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/);if(!m)continue;
-    const s=+m[1]*60+ +m[2];let e=+m[3]*60+ +m[4];if(e<=s)e=1440;const[r,c]=LANE[x.k];h+=`<path class="ln" d="${arc(s,Math.min(e,1439.9),r)}" stroke="${c}" stroke-opacity=".28"/>`}
+    const s=+m[1]*60+ +m[2];let e=+m[3]*60+ +m[4];if(e<=s)e=1440;const[r,c]=LANE[x.k];h+=`<path class="ln" pathLength="1" d="${arc(s,Math.min(e,1439.9),r)}" stroke="${c}" stroke-opacity=".28"/>`}
   const n=new Date(),nm=n.getHours()*60+n.getMinutes();
-  if(nm>1)h+=`<path class="past" d="${arc(0,nm,292)}"/>`;
+  if(nm>1)h+=`<path class="past" pathLength="1" d="${arc(0,nm,292)}"/>`;
   const[hx1,hy1]=pt(nm,196),[hx2,hy2]=pt(nm,292),[tx,ty]=pt(nm,328);
-  h+=`<line class="hand" x1="${hx1}" y1="${hy1}" x2="${hx2}" y2="${hy2}"/><circle class="nowdot" cx="${hx2}" cy="${hy2}" r="4"/><text class="nowlbl" x="${tx}" y="${+ty-9}">SADA</text><text class="nowtxt" x="${tx}" y="${+ty+8}">${n.toLocaleTimeString("sr-Latn-RS",{hour:"2-digit",minute:"2-digit"})}</text>`;
+  h+=`<g class="nowg" style="--a:${(-nm/4).toFixed(1)}deg"><line class="hand" x1="${hx1}" y1="${hy1}" x2="${hx2}" y2="${hy2}"/><circle class="nowdot" cx="${hx2}" cy="${hy2}" r="4"/></g><text class="nowlbl" x="${tx}" y="${+ty-9}">sada</text><text class="nowtxt" x="${tx}" y="${+ty+8}">${n.toLocaleTimeString("sr-Latn-RS",{hour:"2-digit",minute:"2-digit"})}</text>`;
   el.innerHTML=h;
 }
 setInterval(drawDial,60000);
@@ -354,7 +421,7 @@ const pick=g=>{city=g.dataset.c;fo=null;setSeg("#city",city,"c");if(g.dataset.o)
 const pickO=g=>{city="bg";fo=g.dataset.o;q="";$("#q").value="";setSeg("#city",city,"c");all();$("#spisak").scrollIntoView({behavior:RM?"auto":"smooth"})};
 $("#bgo").addEventListener("click",e=>{const g=e.target.closest(".op");if(g)pickO(g)});
 $("#bgo").addEventListener("keydown",e=>{const g=e.target.closest(".op");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();pickO(g)}});
-$("#mview").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;mview=b.dataset.v;drawMap()});
+$("#mview").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;mview=b.dataset.v;drawMap();mapEnter()});
 $("#spots").addEventListener("click",e=>{const g=e.target.closest(".spot");if(g)pick(g)});
 $("#spots").addEventListener("keydown",e=>{const g=e.target.closest(".spot");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();pick(g)}});
 
