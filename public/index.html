@@ -176,7 +176,7 @@ body::after{display:none;content:"";position:fixed;inset:0;pointer-events:none;z
 
 .lbl{display:none}
 /* --- simulator --- */
-.simgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:40px;align-items:center}
+.simgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:40px;align-items:start}
 @media(max-width:800px){.simgrid{grid-template-columns:minmax(0,1fr)}}
 .phone{border-radius:36px;padding:14px;background:linear-gradient(160deg,#1c1c20,#0d0d10);border:1px solid var(--line);box-shadow:0 30px 60px -30px rgba(0,0,0,.7),inset 0 0 0 6px #050506;max-width:380px;width:100%;justify-self:center}
 .ph-top{display:flex;align-items:center;gap:10px;padding:10px 12px 12px;border-bottom:1px solid var(--line)}
@@ -315,7 +315,7 @@ button:active:not(:disabled){transform:scale(.97)}
 .dial .past{fill:none;stroke:rgba(79,163,209,.5);stroke-width:1.5}
 .dial .hand{stroke:#e3eef5;stroke-width:2;stroke-linecap:round}
 .dial .nowdot{fill:#e3eef5}
-.dial .nowtxt{fill:#e3eef5;font-weight:500;font-size:15px}.dial .nowlbl{fill:#8fc3e0;font-weight:500;font-size:12px;letter-spacing:.04em}
+.dial .nowtxt{fill:#e3eef5;font-weight:500;font-size:15px}.dial .nowlbl{fill:#8fc3e0;font-weight:500;font-size:12px}
 /* spisak kao jedna tabla, bez kartica */
 .grp{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:rgba(255,255,255,.02);margin-bottom:18px}
 .grp h3{margin:0;padding:10px 16px;font-size:14px;font-weight:500;letter-spacing:0;text-transform:none;font-family:Geist,sans-serif;color:var(--ink);background:rgba(255,255,255,.025);border-bottom:1px solid var(--line)}
@@ -535,6 +535,77 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
 .pinfo .ii{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1px solid currentColor;font:600 10px Geist,sans-serif}
 .pinfo p{margin:6px 0 0;max-width:46ch}
 @media(max-width:640px){.lead2{display:none}.lead{font-size:17px;margin:12px 0 18px}.display{font-size:42px}}
+
+/* ---- 20.12. (3): zaključan ekran sa obaveštenjima, mapa Beograda sa rekama ---- */
+:root{--ease:cubic-bezier(.2,.8,.2,1)}
+.lock{position:relative;border-radius:32px;border:1px solid rgba(255,255,255,.08);background:#121318;padding:24px 14px 14px;overflow:hidden}
+.lock::before{content:"";position:absolute;left:50%;top:9px;width:64px;height:5px;margin-left:-32px;border-radius:3px;background:rgba(255,255,255,.12)}
+.lkh{text-align:center;margin:8px 0 20px}
+.lkh span{display:block;font-size:13px;color:var(--mut)}
+.lkh b{display:inline-block;font:500 52px/1.05 Geist,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.lks{display:flex;flex-direction:column;gap:8px;min-height:calc(var(--n,3)*104px);transition:opacity .4s}
+.lks.out{opacity:0}
+.lks .ntf{background:#1c1d23;border:1px solid rgba(255,255,255,.08);backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:18px;padding:12px 16px;animation:none;transition:opacity .4s,filter .4s}
+.lks .ntf+.ntf{opacity:.62}
+.lks .ntf+.ntf+.ntf{opacity:.4}
+.lks .ntf .nh{color:var(--mut)}.lks .ntf p{color:#c9ccd3}
+.when dd{transition:color .35s}
+.when.live>div dd{color:var(--mut)}.when.live>div.on dd{color:var(--ink)}
+@media(prefers-reduced-motion:no-preference){
+  .lks .ntf.arr{animation:ntfin .5s var(--ease) both}
+  @keyframes ntfin{from{opacity:0;transform:translateY(-18px) scale(.96)}}
+  .lkh b.flip{animation:tflip .45s var(--ease)}
+  @keyframes tflip{from{opacity:0;transform:translateY(8px)}}
+}
+@media(max-width:900px){.nstack{max-width:none}}
+
+/* Beograd: ploče opština sa tankim procepima, Dunav i Sava, uvećan centar */
+#bgo .op path{stroke:#0c0d10;stroke-width:.9;stroke-linejoin:round;transition:fill .15s,fill-opacity .15s}
+#bgo .op:not(.hit):hover path{fill:#23262d}
+#bgo .op.hit:hover path{fill-opacity:.85}
+#bgo .op:hover path,#bgo .op:focus-visible path{stroke:#0c0d10;stroke-width:.9}
+#bgo .op:focus-visible path{stroke:var(--ink);stroke-width:1.4}
+#bgo .op:not(.hit):focus-visible path{fill:#2a2d35}#bgo .op.hit:focus-visible path{fill-opacity:.9}
+#bgo .op.sel path{stroke:var(--ink);stroke-width:1.2}
+#bgo .rv{fill:none;stroke:#1f3546;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#bgo .rv.dunav{stroke-width:3.2}#bgo .rv.sava{stroke-width:2.4}
+#bgo .on{font:500 9.5px Geist,sans-serif;fill:#7d8089;stroke:#0c0d10;stroke-width:2.6px}
+#bgo .on.hit{fill:var(--ink)}
+#bgo .on.s{font-size:9px;font-weight:500}
+#bgo .bub{stroke:#0c0d10;stroke-width:1.4}
+#bgo .izone{fill:none;stroke:rgba(255,255,255,.16);stroke-width:.7}
+#bgo .iframe{fill:#0f1014;stroke:rgba(255,255,255,.14);stroke-width:.7}
+#bgo .ittl{font:500 9px Geist,sans-serif;fill:var(--mut)}
+#bgo .in{font-family:Geist,sans-serif;font-weight:500;fill:#8a8d95;paint-order:stroke;stroke:#0c0d10;stroke-width:1.6px;pointer-events:none}
+#bgo .in.hit{fill:var(--ink)}#bgo .in.s{font-weight:600}
+.dial .nowg{transform-origin:300px 300px}
+@media(max-width:640px){
+  .mview button{min-height:44px}
+  .mapwrap #bgmap{height:calc(var(--D)*.84)}
+  #bgo .on{font-size:15px;stroke-width:3.4px}#bgo .on.s{font-size:14px}
+  #bgo .on:not(.hit){display:none}
+  #bgo .in:not(.hit){display:none}#bgo .in{font-size:7.5px}#bgo .in.s{font-size:7.5px}
+  #bgo .ittl{font-size:14px}
+  #bgo .bub{r:9px}#bgo .bubn{font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .enter #bgo .fills .op{animation:opin .6s var(--ease) both;animation-delay:var(--d)}
+  .enter #bgo .fills .op{transform-box:fill-box;transform-origin:center}
+  @keyframes opin{from{opacity:0;transform:scale(.92)}}
+  .enter #bgo .rv{stroke-dasharray:1 1;animation:draw 1.3s var(--ease) .3s both}
+  @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+  .enter #bgo .lbls,.enter #bgo .izone{animation:fade .5s ease .7s both}
+  .enter #bgo .inset{animation:rise .6s var(--ease) .9s both}
+  @keyframes fade{from{opacity:0}}
+  @keyframes rise{from{opacity:0;transform:translate(-6px,6px)}}
+  .enter #map .spot{animation:fade .5s ease both;animation-delay:calc(var(--d) + .3s)}
+  .enter #map #land{animation:fade .6s ease both}
+  .enter .dial .ln{stroke-dasharray:1 1;animation:draw 1.1s var(--ease) .2s both}
+  .enter .dial .past{stroke-dasharray:1 1;animation:draw 1.3s var(--ease) both}
+  .enter .dial .nowg{animation:sweepin 1.3s var(--ease) both}
+  @keyframes sweepin{from{transform:rotate(var(--a))}}
+  .enter .dial .nowlbl,.enter .dial .nowtxt{animation:fade .4s ease 1.2s both}
+}
 </style>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Bez struje i vode","url":"__SITE_URL__/","inLanguage":"sr-Latn","description":"Planirana isključenja struje, vode i grejanja i radovi na putu u Srbiji, po ulicama, osveženo svakog sata."}</script>
 </head>
@@ -583,7 +654,7 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
       <svg id="bgmap" viewBox="-6 -6 348 452" role="img" aria-label="Mapa Beograda po opštinama: obojene su opštine sa najavljenim isključenjima"><g id="bgo"></g></svg>
       </div>
       <div class="seg mview" id="mview" role="group" aria-label="Prikaz mape"><button type="button" data-v="bg">Beograd po opštinama</button><button type="button" data-v="rs">Srbija</button></div>
-      <div class="legend"><span><i style="background:var(--e)"></i>Struja</span><span><i style="background:var(--w)"></i>Voda</span><span><i style="background:var(--h)"></i>Grejanje</span><span><i style="background:#9a8fd1"></i>Radovi na putu</span><span>Krug: današnja 24 sata · prsten oko tačke: u toku sada</span></div>
+      <div class="legend"><span><i style="background:var(--e)"></i>Struja</span><span><i style="background:var(--w)"></i>Voda</span><span><i style="background:var(--h)"></i>Grejanje</span><span><i style="background:#9a8fd1"></i>Radovi na putu</span><span>Krug: današnja 24 sata. Prsten koji se širi: isključenje u toku</span></div>
     </div>
   </section>
 </div>
@@ -619,7 +690,7 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
     <div>
       <h2>Obaveštenje stiže pre nego što nestane struje</h2>
       <p class="mut" style="max-width:46ch;margin:12px 0 0">Upiši svoju ulicu i uključi obaveštenja. Telefon te upozori veče pre planiranog isključenja, a kvar javi čim se objavi. Bez naloga i bez instaliranja iz prodavnice.</p>
-      <dl class="when">
+      <dl class="when" id="when">
         <div><dt>19:00</dt><dd>Veče pre planiranog isključenja struje ili vode</dd></div>
         <div><dt>odmah</dt><dd>Kvar na vodovodu ili grejanju, čim ga služba objavi</dd></div>
         <div><dt>uređaji</dt><dd>Android i računar odmah; iPhone kad sajt dodaš na početni ekran</dd></div>
@@ -627,8 +698,11 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
       <button class="go" id="simcta" style="margin-top:26px">Uključi obaveštenja</button>
     </div>
     <div class="nstack" aria-label="Primer obaveštenja">
-      <p class="nsh">Primer, sa današnjim podacima</p>
-      <div class="ph-chat" id="chat"></div>
+      <p class="nsh">Primer sa današnjim podacima</p>
+      <div class="lock" id="lock">
+        <div class="lkh"><span id="lkd">&nbsp;</span><b id="lkt">19:00</b></div>
+        <div class="lks" id="chat" aria-live="off"></div>
+      </div>
     </div>
   </div>
 </section>
