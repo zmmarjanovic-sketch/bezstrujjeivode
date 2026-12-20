@@ -584,8 +584,8 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
   .mapwrap #bgmap{height:calc(var(--D)*.84)}
   #bgo .on{font-size:15px;stroke-width:3.4px}#bgo .on.s{font-size:14px}
   #bgo .on:not(.hit){display:none}
-  #bgo .in:not(.hit){display:none}#bgo .in{font-size:7.5px}#bgo .in.s{font-size:7.5px}
-  #bgo .ittl{font-size:14px}
+  /* na telefonu nema mesta za uvećan centar: kazaljka sata uveče prelazi preko njega */
+  #bgo .inset,#bgo .izone{display:none}
   #bgo .bub{r:9px}#bgo .bubn{font-size:12px}
 }
 @media(prefers-reduced-motion:no-preference){
@@ -606,6 +606,29 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
   @keyframes sweepin{from{transform:rotate(var(--a))}}
   .enter .dial .nowlbl,.enter .dial .nowtxt{animation:fade .4s ease 1.2s both}
 }
+
+/* ---- 20.12. (4): jedan dodir "nemam", komšije, kad se vraća, ocena ulice ---- */
+.tap{margin-top:12px}
+.tapb{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tapb>span{font-size:14px;color:var(--mut);margin-right:4px}
+.tb{font:500 14px Geist,sans-serif;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);cursor:pointer;transition:background-color .15s,border-color .15s}
+.tb:hover{background:rgba(255,255,255,.08)}
+.tb.bk{border-color:rgba(108,191,132,.45);color:#cfe9d7}
+.tb.done{color:var(--mut);cursor:default}
+.tb:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tapi{display:flex;gap:8px;align-items:baseline;margin-top:8px;font-size:13px;color:var(--mut)}
+.tapi .dot{flex:none;transform:translateY(-1px)}
+.eta{display:block;margin-top:2px;font-size:13px;color:var(--ink)}
+.wq2 .tap{margin:8px 0 0}
+#alert .wq{margin-left:0;margin-right:0}
+.sc{grid-column:1/-1;display:flex;gap:14px;align-items:center}
+.sc strong{display:block;font-weight:500;font-size:15px}.sc small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.gr{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);font:500 26px/1 Geist,sans-serif;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.03)}
+.gr.g5,.gr.g4{color:#8fd1a3}.gr.g3{color:var(--e)}.gr.g2,.gr.g1{color:var(--h)}
+.scq{display:flex;gap:10px;align-items:center;margin:10px 0 0;font-size:14px;color:var(--mut)}
+.scq .gr{width:30px;height:30px;border-radius:8px;font-size:17px}
+.scq strong{color:var(--ink);font-weight:500}
+@media(max-width:640px){.hcard .hshare{min-height:44px}.tapb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.tapb>span{grid-column:1/-1;margin:0}.tb{min-height:44px;padding:0 8px}}
 </style>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Bez struje i vode","url":"__SITE_URL__/","inLanguage":"sr-Latn","description":"Planirana isključenja struje, vode i grejanja i radovi na putu u Srbiji, po ulicama, osveženo svakog sata."}</script>
 </head>
