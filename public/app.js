@@ -3,6 +3,10 @@ const KN={e:"Struja",w:"Voda",h:"Grejanje",r:"Radovi"};
 // stavka važi na dan d: obična na svoj datum, radovi ceo period
 const on=(x,d)=>x.to?(x.date<=d&&d<=x.to):x.date===d;
 const KC={e:"#e8b931",w:"#4fa3d1",h:"#d9725e",r:"#9a8fd1"};
+// jedno pravilo za broj na vrhu i brojeve na mapi: isključenja (struja, voda, grejanje) koja važe tog dana
+const counted=(x,d)=>on(x,d)&&x.k!=="r";
+// kvar grejanja koji pogađa samo poslovne prostore ("lokal"), ne stanove
+const onlyLokal=x=>x.k==="h"&&/lokal/i.test(x.u+" "+(x.n||""))&&!/\bstan(ov|ar|a\b|u\b)|domaćinstv|potrošač/i.test(x.u+" "+(x.n||""));
 const CN={bg:"Beogradu",ns:"Novom Sadu",rs:"ostatku Srbije"};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -67,9 +71,7 @@ const LLn={};for(const k in LL)LLn[norm(k)]=LL[k];
 const NM={bg:"Beograd",ns:"Novi Sad"};
 const PJ=(lon,lat)=>[(lon-18.7)*72,(46.3-lat)*100];
 const path=a=>"M"+a.map(p=>PJ(p[0],p[1]).map(n=>n.toFixed(1)).join(",")).join("L");
-{const d=path(B)+"Z";for(const id of ["#land","#lcp","#rimline","#rimglow"])$(id).setAttribute("d",d);$("#kos").setAttribute("d",path(KO));
-  // debljina ploče: slojevi iste konture ispod mape (prava 3D dubina u nagnutoj ravni)
-  const N=9;$("#slab").innerHTML=Array.from({length:N},(_,i)=>`<svg viewBox="-14 -8 346 468" style="transform:translateZ(${(-(N-i)*1.7).toFixed(1)}px)"><path d="${d}"/></svg>`).join("")}
+{const d=path(B)+"Z";for(const id of ["#land","#rimline"])$(id).setAttribute("d",d);$("#kos").setAttribute("d",path(KO))}
 // glavne reke (lon, lat), približno
 const RIV=[
   [[18.86,45.92],[18.95,45.72],[19.0,45.55],[19.15,45.33],[19.39,45.25],[19.62,45.22],[19.85,45.25],[20.05,45.2],[20.27,45.12],[20.4,44.92],[20.45,44.83],[20.62,44.78],[20.93,44.67],[21.2,44.75],[21.52,44.77],[21.66,44.66],[22.0,44.6],[22.15,44.48],[22.45,44.65],[22.61,44.62],[22.68,44.21]],
@@ -79,37 +81,44 @@ const RIV=[
   [[21.41,43.68],[21.65,43.5],[21.85,43.35],[21.95,43.1],[21.95,42.85],[21.9,42.55]],
   [[21.41,43.68],[21.0,43.62],[20.69,43.72],[20.35,43.89],[20.0,43.85]],
   [[21.85,43.35],[22.2,43.25],[22.59,43.15]]];
-$("#rivers").innerHTML=RIV.map((r,i)=>{const d=path(r);const w=i<3?1.3:.9;return `<path class="river g" d="${d}"/><path class="river" d="${d}" stroke-width="${w}"/>`}).join("");
-$("#grid").innerHTML=Array.from({length:12},(_,i)=>`<line x1="${i*30-10}" y1="-8" x2="${i*30-10}" y2="460"/>`).join("")+Array.from({length:16},(_,i)=>`<line x1="-14" y1="${i*30}" x2="332" y2="${i*30}"/>`).join("");
+$("#rivers").innerHTML=RIV.map((r,i)=>`<path class="river" d="${path(r)}" stroke-width="${i<3?1.2:.8}"/>`).join("");
+// Beograd po opštinama: boja = vrsta koja preovlađuje, jače = više isključenja; klik otvara spisak te opštine
+let mview=null;
+const mv=()=>mview||(city==="bg"?"bg":"rs");
+function drawBG(){
+  const g=$("#bgo");if(!g||!window.BGO)return;
+  const m={};D.filter(x=>x.c==="bg"&&on(x,day)&&(!kind||x.k===kind)&&BGO[x.o]).forEach(x=>{const p=(m[x.o]=m[x.o]||{n:0,r:0,k:{},live:0});if(counted(x,day))p.n++;else p.r++;p.k[x.k]=(p.k[x.k]||0)+1;if(day===TODAY&&status(x).c==="live")p.live++});
+  const isk=n=>n%10===1&&n%100!==11?"isključenje":"isključenja";
+  g.innerHTML=Object.entries(BGO).sort((a,b)=>b[1].a-a[1].a).map(([o,z])=>{const p=m[o];const n=p?p.n+p.r:0;
+    const ks=p?Object.keys(p.k).sort((a,b)=>(a==="r")-(b==="r")||p.k[b]-p.k[a]):[];const col=ks.length?KC[ks[0]]:"#1b1d23";
+    const op=n?Math.min(.22+.12*n,.7):1;const[cx,cy]=z.c;const big=z.a>=2500;
+    const cnt=p?(p.n?`${p.n} ${isk(p.n)}`:"radovi na putu"):"";
+    const lbl=big?`<text class="on" x="${cx}" y="${cy-(n?3:0)}">${esc(o)}</text>${n?`<text class="on s" x="${cx}" y="${cy+9}">${esc(cnt)}</text>`:""}`:(n?`<circle class="bub" cx="${cx}" cy="${cy}" r="7.5" fill="${col}"/><text class="bubn" x="${cx}" y="${cy}">${n}</text>`:"");
+    const pulse=p&&p.live&&!RM?`<circle class="pulse" cx="${cx}" cy="${cy}" r="6" stroke="${col}"><animate attributeName="r" values="6;20" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="2.4s" repeatCount="indefinite"/></circle>`:"";
+    return `<g class="op${fo===o?" sel":""}" tabindex="0" role="button" data-o="${esc(o)}" aria-label="${esc(o)}: ${esc(cnt||"nema najava")}"><title>${esc(o)}${cnt?": "+esc(cnt):""}</title><path d="${z.d}" fill="${col}" fill-opacity="${op}"/>${pulse}${lbl}</g>`}).join("");
+  const w=document.querySelector(".mapwrap");if(w){w.classList.toggle("v-bg",mv()==="bg");w.classList.toggle("v-rs",mv()!=="bg")}
+  setSeg("#mview",mv(),"v");
+}
 function drawMap(){
+  drawBG();
   const m={};
-  D.filter(x=>on(x,day)&&(!kind||x.k===kind)).forEach(x=>{const key=x.c==="rs"?x.o:x.c;const c=x.c==="rs"?LLn[norm(x.o)]:LL[key];if(!c)return;(m[key]=m[key]||{key,c,n:0,k:{},city:x.c,live:0}).n++;m[key].k[x.k]=(m[key].k[x.k]||0)+1;if(day===TODAY&&status(x).c==="live")m[key].live++});
-  const pts=Object.values(m).sort((a,b)=>a.n-b.n);
+  D.filter(x=>on(x,day)&&(!kind||x.k===kind)).forEach(x=>{const key=x.c==="rs"?x.o:x.c;const c=x.c==="rs"?LLn[norm(x.o)]:LL[key];if(!c)return;const p=(m[key]=m[key]||{key,c,n:0,r:0,k:{},city:x.c,live:0});
+    if(counted(x,day))p.n++;else p.r++;p.k[x.k]=(p.k[x.k]||0)+1;if(day===TODAY&&status(x).c==="live")p.live++});
+  const pts=Object.values(m).sort((a,b)=>(a.n+a.r)-(b.n+b.r));
   // natpisi: gradovi i najveća mesta, bez preklapanja
   const top=new Set(),placed=[];
-  pts.slice().sort((a,b)=>(a.city==="rs")-(b.city==="rs")||b.n-a.n).forEach(p=>{const[x,y]=PJ(p.c[0],p.c[1]);if(p.city==="rs"&&(p.n<2||top.size>=4))return;if(placed.some(([a,b])=>Math.abs(a-x)<55&&Math.abs(b-y)<22))return;placed.push([x,y]);top.add(p.key)});
+  pts.slice().sort((a,b)=>(a.city==="rs")-(b.city==="rs")||b.n-a.n).forEach(p=>{const[x,y]=PJ(p.c[0],p.c[1]);if(p.city==="rs"&&(p.n<2||top.size>=4))return;if(placed.some(([a,b])=>Math.abs(a-x)<64&&Math.abs(b-y)<26))return;placed.push([x,y]);top.add(p.key)});
+  const isk=n=>n%10===1&&n%100!==11?"isključenje":"isključenja";
   $("#spots").innerHTML=pts.map(p=>{
-    const[x,y]=PJ(p.c[0],p.c[1]);const ks=Object.keys(p.k).sort((a,b)=>p.k[b]-p.k[a]);const col=KC[ks[0]];const r=4+2.6*Math.sqrt(p.n);
-    const name=NM[p.key]||p.key;const big=top.has(p.key);
-    const ring=ks.length>1?`<circle cx="${x}" cy="${y}" r="${(r*.62+2.2).toFixed(1)}" fill="none" stroke="${KC[ks[1]]}" stroke-width="1.6"/>`:"";
-    return `<g class="spot${p.city===city?"":" dim"}" tabindex="0" role="button" data-c="${p.city}" data-o="${esc(p.city==="rs"?p.key:"")}" aria-label="${esc(name)}: ${p.n} najava${p.live?`, ${p.live} u toku sada`:""}">
-      <circle cx="${x}" cy="${y}" r="${(r*2.4).toFixed(1)}" fill="${col}" opacity="${p.live?.5:.28}" filter="url(#gl)">${RM||!p.live?"":`<animate attributeName="opacity" values=".3;.7;.3" dur="2.4s" repeatCount="indefinite"/>`}</circle>
-      ${ring}<circle class="core" cx="${x}" cy="${y}" r="${(r*.62).toFixed(1)}" fill="${col}"/>
-      ${big?`<text class="lbl" x="${(x+r+4).toFixed(1)}" y="${(y-2).toFixed(1)}">${esc(name)}</text><text class="lbl s" x="${(x+r+4).toFixed(1)}" y="${(y+9).toFixed(1)}">${p.n} ${p.n%10===1&&p.n%100!==11?"najava":"najava"}</text>`:""}
+    const[x,y]=PJ(p.c[0],p.c[1]);const ks=Object.keys(p.k).sort((a,b)=>(a==="r")-(b==="r")||p.k[b]-p.k[a]);const col=KC[ks[0]];const r=4+2.2*Math.sqrt(p.n+p.r);
+    const name=NM[p.key]||p.key;const big=top.has(p.key);const cnt=p.n?`${p.n} ${isk(p.n)}`:"radovi na putu";
+    // prsten koji se širi = isključenje u toku sada (jedina animacija na mapi)
+    return `<g class="spot${p.city===city?"":" dim"}" tabindex="0" role="button" data-c="${p.city}" data-o="${esc(p.city==="rs"?p.key:"")}" aria-label="${esc(name)}: ${esc(cnt)}${p.live?`, ${p.live} u toku sada`:""}">
+      ${p.live&&!RM?`<circle class="pulse" cx="${x}" cy="${y}" r="${r.toFixed(1)}" stroke="${col}"><animate attributeName="r" values="${r.toFixed(1)};${(r*2.8).toFixed(1)}" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="2.4s" repeatCount="indefinite"/></circle>`:""}
+      <circle class="core" cx="${x}" cy="${y}" r="${r.toFixed(1)}" fill="${col}"/>
+      ${big?`<text class="lbl" x="${(x+r+5).toFixed(1)}" y="${(y-1).toFixed(1)}">${esc(name)}</text><text class="lbl s" x="${(x+r+5).toFixed(1)}" y="${(y+10).toFixed(1)}">${esc(cnt)}</text>`:""}
     </g>`}).join("");
-  // 3D svetlosni stubovi (HTML iznad nagnute mape)
-  const pct=(x,y)=>[((x+14)/346*100).toFixed(2),((y+8)/468*100).toFixed(2)];
-  $("#beams").innerHTML=pts.map(p=>{const[x,y]=PJ(p.c[0],p.c[1]);const[l,t]=pct(x,y);const ks=Object.keys(p.k).sort((a,b)=>p.k[b]-p.k[a]);const h=Math.round(18+16*Math.sqrt(p.n));
-    return `<span class="beam${p.live?" live":""}" style="left:${l}%;top:${t}%;height:${h}px;--c:${KC[ks[0]]};opacity:${p.city===city?1:.45}">${top.has(p.key)?`<span class="bl">${esc(NM[p.key]||p.key)}<small>${p.n}</small></span>`:""}</span>`}).join("");
-  const[bx,by]=pct(...PJ(...LL.bg));const rg=$("#rings");rg.querySelectorAll(".ring").forEach(r=>{r.style.left=bx+"%";r.style.top=by+"%"});
 }
-// pomeranje mape za mišem
-if(!RM&&matchMedia("(pointer:fine)").matches){
-  const st=$("#stage"),tw=$("#tiltwrap");
-  st.addEventListener("pointermove",e=>{const r=st.getBoundingClientRect();const dx=(e.clientX-r.left)/r.width-.5,dy=(e.clientY-r.top)/r.height-.5;tw.style.transform=`rotateY(${(dx*14).toFixed(2)}deg) rotateX(${(-dy*10).toFixed(2)}deg)`});
-  st.addEventListener("pointerleave",()=>{tw.style.transform=""});
-}
-
 // --- simulator obaveštenja na zaključanom ekranu (pravi podaci)
 let simDone=false;
 function sim(){
@@ -120,7 +129,6 @@ function sim(){
   const KG={e:"struje",w:"vode",h:"grejanja"};
   const msg=(x,ago)=>({t:`${x.date===TODAY?"Danas":"Sutra"} bez ${KG[x.k]} · ${x.t}`,b:`${x.o}: ${x.u.length>90?x.u.slice(0,90)+"…":x.u}`,ago});
   const msgs=[msg(a,"sada")];if(w)msgs.push(msg(w,"pre 12 min"));if(h)msgs.push(msg(h,"pre 1 h"));
-  const now=new Date();$("#lktime").textContent=now.toLocaleTimeString("sr-Latn-RS",{hour:"2-digit",minute:"2-digit"});$("#lkdate").textContent=now.toLocaleDateString("sr-Latn-RS",{weekday:"long",day:"numeric",month:"long"});
   const card=m=>`<div class="ntf"><img src="${ROOT}icons/icon-192.png" alt=""><div><div class="nh"><span>Bez struje i vode</span><span>${esc(m.ago)}</span></div><b>${esc(m.t)}</b><p>${esc(m.b)}</p></div></div>`;
   const chat=$("#chat");
   if(RM){chat.innerHTML=msgs.map(card).join("");return}
@@ -134,7 +142,7 @@ function days(){
 }
 function kinds(){
   const b=D.filter(x=>x.c===city&&on(x,day));
-  $("#kinds").innerHTML=["e","w","h","r"].map(k=>`<button class="kb ${k}" data-k="${k}" aria-pressed="${kind===k}">${KN[k]} <b>${b.filter(x=>x.k===k).length}</b></button>`).join("");
+  $("#kinds").innerHTML=["e","w","h","r"].map(k=>`<button class="kb ${k}${b.some(x=>x.k===k)?"":" zero"}" data-k="${k}" aria-pressed="${kind===k}">${KN[k]} <b>${b.filter(x=>x.k===k).length}</b></button>`).join("");
 }
 function hl(s){if(!q)return esc(s);const i=norm(s).indexOf(norm(q));if(i<0)return esc(s);return esc(s.slice(0,i))+'<span class="hl">'+esc(s.slice(i,i+q.length))+"</span>"+esc(s.slice(i+q.length))}
 const order={live:0,soon:1,tom:2,done:3};
@@ -165,18 +173,32 @@ function streetsU(x){
   if(u.length<=240||(q&&norm(u).indexOf(norm(q))>200))return `<p class="u">${hl(u)}</p>`;
   return `<details class="more"><summary><span class="u">${hl(u.slice(0,200).replace(/[,\s]+\S*$/,""))}…</span> <span class="mutl">prikaži sve</span></summary><p class="u">${hl(u)}</p></details>`;
 }
+// red "Danas nema … Sledeće: …" za vrstu koja tog dana nema ništa
+function nextOf(k){
+  const c=D.filter(x=>x.c===city&&(!fo||x.o===fo)&&x.k===k&&x.date>day&&!on(x,day)).sort((a,b)=>a.date.localeCompare(b.date)||String(a.t).localeCompare(String(b.t)));
+  return c[0]?{date:c[0].date,o:fo?"":c[0].o,t:/^\d/.test(c[0].t)?c[0].t:""}:null}
+function noneLines(v){
+  if(q)return "";
+  const ks=(kind?[kind]:["e","w","h","r"]).filter(k=>!(k==="r"&&city==="rs")&&!v.some(x=>x.k===k));
+  return ks.map(k=>{const nx=nextOf(k);const L=SR.emptyLine({kind:k,day,today:TODAY,city,o:fo,next:nx});
+    const jump=nx?(DAYS.includes(nx.date)?`<button type="button" class="jump" data-d="${nx.date}">${esc(L.next)}</button>`:`<span class="nx">${esc(L.next)}</span>`):"";
+    return `<p class="nl"><span class="dot ${k}" aria-hidden="true"></span><span>${esc(L.text)}</span>${jump}</p>`}).join("");
+}
 function list(){
   const v=D.filter(x=>x.c===city&&(!fo||x.o===fo)&&on(x,day)&&(!kind||x.k===kind)&&(!q||norm(txt(x)).includes(norm(q))));
   const i=DAYS.indexOf(day);
   $("#ttl").innerHTML=esc(cap(i<2?dayName(day,i):longDate(day))+(fo?" · "+fo:" u "+CN[city])+(kind?" · "+KN[kind]:""))+(fo?` <button type="button" class="fox" id="fox">ceo ${city==="rs"?"spisak":"grad"} ✕</button>`:"");
-  if(!D.length){$("#list").innerHTML='<p class="empty">Učitavam isključenja…</p>';return}
-  if(!v.length){$("#list").innerHTML=`<p class="empty">${q?"Ništa ne odgovara pretrazi „"+esc(q)+"“. Proveri pravopis ili pogledaj drugi dan.":fo?"Za "+esc(fo)+" nema najavljenih isključenja za ovaj dan. Pogledaj druge dane gore ili ceo spisak.":"Nema najavljenih isključenja za ovaj izbor."}</p>`;return}
+  if(!D.length){if(!$("#list").dataset.pre)$("#list").innerHTML='<p class="empty">Učitavam isključenja…</p>';return}
+  if(!v.length){$("#list").innerHTML=q?`<p class="empty">Ništa ne odgovara pretrazi „${esc(q)}“. Proveri pravopis ili pogledaj drugi dan.</p>`:`<div class="none only">${noneLines(v)}</div>`;return}
   const top=v.filter(mine),rest=v.filter(x=>!mine(x));
   const groups={};rest.forEach(x=>(groups[x.o]=groups[x.o]||[]).push(x));
-  const row=x=>{const st=status(x);return `<div class="row${mine(x)?" mine":""}"><span class="dot ${x.k}" aria-hidden="true"></span><div>${streets(x)}<p class="s">${hl(x.o)}${x.c==="rs"&&x.ogr&&x.ogr!==x.o?" · "+esc(x.ogr):""}<span class="tag">${KN[x.k]}</span>${x.s==="k"?'<span class="tag k">kvar</span>':""} <a class="src" href="${esc(x.src)}" target="_blank" rel="noopener">izvor</a></p></div><div class="tm">${esc(x.t)}<span class="st ${st.c}">${esc(st.l)}</span></div><div class="acts">${x.k==="r"&&window.StreetMap&&StreetMap.key(x)?`<button class="cp mp" data-id="${x.id}" aria-expanded="${OPENMAP.has(x.id)}">${OPENMAP.has(x.id)?"Sakrij mapu":"Mapa"}</button>`:""}<button class="cp pr" data-id="${x.id}" aria-label="Odštampaj obaveštenje za oglasnu tablu">Odštampaj</button><button class="cp" data-id="${x.id}" aria-label="Kopiraj obaveštenje">Kopiraj za zgradu</button></div>${x.k==="r"?`<div class="mapp" id="mp${x.id}"${OPENMAP.has(x.id)?"":" hidden"}></div>`:""}</div>`};
-  const sortT=a=>a.slice().sort((p,r)=>order[status(p).c]-order[status(r).c]||p.t.localeCompare(r.t));
+  const row=x=>{const st=status(x);const lk=onlyLokal(x);return `<div class="row${mine(x)?" mine":""}${lk?" lokal":""}"><span class="dot ${x.k}" aria-hidden="true"></span><div>${streets(x)}<p class="s">${hl(x.o)}${x.c==="rs"&&x.ogr&&x.ogr!==x.o?" · "+esc(x.ogr):""}<span class="tag t-${x.k}">${KN[x.k]}</span>${x.s==="k"?'<span class="tag k">kvar</span>':""}${lk?'<span class="tag lk">samo lokal</span>':""} <a class="src" href="${esc(x.src)}" target="_blank" rel="noopener">izvor</a></p></div><div class="tm">${esc(x.t)}<span class="st ${st.c}">${esc(st.l)}</span></div><div class="acts">${x.k==="r"&&window.StreetMap&&StreetMap.key(x)?`<button class="cp mp" data-id="${x.id}" aria-expanded="${OPENMAP.has(x.id)}">${OPENMAP.has(x.id)?"Sakrij mapu":"Mapa"}</button>`:""}<details class="mm"><summary class="cp dots" aria-label="Još: štampa i kopiranje">⋯</summary><div class="menu"><button class="cp pr" data-id="${x.id}">Odštampaj za oglasnu tablu</button><button class="cp" data-id="${x.id}">Kopiraj za zgradu</button></div></details></div>${x.k==="r"?`<div class="mapp" id="mp${x.id}"${OPENMAP.has(x.id)?"":" hidden"}></div>`:""}</div>`};
+  // "samo lokal" ide na kraj grupe
+  const sortT=a=>a.slice().sort((p,r)=>onlyLokal(p)-onlyLokal(r)||order[status(p).c]-order[status(r).c]||p.t.localeCompare(r.t));
+  const nl=noneLines(v);
   $("#list").innerHTML=(top.length?`<div class="grp"><h3 style="color:var(--h)">Tvoje ulice</h3>${sortT(top).map(row).join("")}</div>`:"")+
-    Object.keys(groups).sort((a,b)=>a.localeCompare(b,"sr")).map(o=>`<div class="grp"><h3>${esc(o)}</h3>${sortT(groups[o]).map(row).join("")}</div>`).join("");
+    Object.keys(groups).sort((a,b)=>a.localeCompare(b,"sr")).map(o=>`<div class="grp"><h3>${esc(o)}</h3>${sortT(groups[o]).map(row).join("")}</div>`).join("")+
+    (nl?`<div class="none">${nl}</div>`:"");
   OPENMAP.forEach(id=>{const el=document.getElementById("mp"+id);if(el)showMap(D[id],el)});
 }
 // --- mapa zatvorene ulice: prvo spremljena mapa, pa keš u telefonu, pa uživo iz OpenStreetMap-a
@@ -255,22 +277,36 @@ function histText(w,h){
   const parts=[["e","struje"],["w","vode"],["h","grejanja"]].filter(([k])=>h.byKind?.[k]).map(([k,n])=>{const c=h.byKind[k];return`${c===1?"jednom":c+" puta"} bez ${n}${h.hours?.[k]?` (ukupno ${fmtH(h.hours[k]).replace(" h"," sati")})`:""}`});
   return parts.length?`Ulica ${w} je ${per} bila ${parts.join(", ")}.`:`Ulica ${w} ${per} nije imala najavljeno isključenje struje, vode ni grejanja.`;
 }
-function histLine(){
-  return watch.map((w,i)=>{const h=HIST[w];if(!h)return"";const k=h.byKind||{},H=h.hours||{};
-    const per=h.since&&h.since>addDays(-29)?`od ${ddmm(h.since)}`:"poslednjih 30 dana";
-    const cell=(x,lbl)=>`<div><b>${k[x]||0}<em>×</em></b><span>bez ${lbl}</span><small>${H[x]?"ukupno "+fmtH(H[x]):k[x]?"vreme nije navedeno":"—"}</small></div>`;
-    return `<div class="hcard"><div class="hh"><b>${esc(w)}</b><span>${esc(per)}</span></div><div class="hn">${cell("e","struje")}${cell("w","vode")}${cell("h","grejanja")}</div><button type="button" class="cp hshare" data-i="${i}">Podeli</button></div>`}).join("");
+// istorija za jednu ulicu; ne prikazuje se kad su svi brojevi nula
+function histCard(w,i){const h=HIST[w];if(!h)return"";const k=h.byKind||{},H=h.hours||{};
+  if(!((k.e||0)+(k.w||0)+(k.h||0)))return"";
+  const per=h.since&&h.since>addDays(-29)?`od ${ddmm(h.since)}`:"poslednjih 30 dana";
+  const cell=(x,lbl)=>`<div><b>${k[x]||0}<em>×</em></b><span>bez ${lbl}</span><small>${H[x]?"ukupno "+fmtH(H[x]):k[x]?"vreme nije navedeno":"—"}</small></div>`;
+  return `<div class="hcard"><div class="hh"><b>Ranije</b><span>${esc(per)}</span></div><div class="hn">${cell("e","struje")}${cell("w","vode")}${cell("h","grejanja")}</div><button type="button" class="cp hshare" data-i="${i}">Podeli</button></div>`}
+// kućni brojevi iz teksta objave za praćenu ulicu: "Mirijevski venac 29, 31–35"
+function srcNums(x,w){
+  const{street}=Addr.splitWatch(w);const g=AD(x);
+  if(g){const out=[];g.forEach(z=>z.streets.forEach(s=>{if(sameStreet(s.name,street))out.push(s.name+" "+s.parts.map(p=>p.nums?Addr.pretty(p.nums):"cela ulica").join("; "))}));if(out.length)return out.join(" · ")}
+  for(const seg of String(x.u).split(/\s[–-]\s|;|,(?!\s*\d)/)){const t=seg.trim();if(/\d/.test(t)&&sameStreet(t,street))return t.length>90?t.slice(0,90)+"…":t}
+  return "";
+}
+// rezultat za jednu praćenu ulicu: naslov (ulica i grad), najave sa brojevima iz objave, istorija
+function watchBlock(w,i){
+  const hits=D.filter(x=>(x.to||x.date)>=TODAY&&hitWatch(x,w)&&status(x).c!=="done").sort((a,b)=>a.date.localeCompare(b.date)||String(a.t).localeCompare(String(b.t)));
+  const places=[...new Set(hits.map(x=>x.c==="rs"?(x.ogr||x.o):NM[x.c]))];
+  const when=x=>x.to?(x.date<=TODAY?"u toku":"od "+longDate(x.date)):x.date===TODAY?"danas":longDate(x.date);
+  const lines=hits.map(x=>{const n=srcNums(x,w);return `<div class="wl"><span class="dot ${x.k}" aria-hidden="true"></span><div><strong>${esc(KN[x.k])}</strong> ${esc(when(x))} ${esc(x.t)} · ${esc(x.o)}${x.k==="r"?" · "+esc(x.u):""}${n?`<small class="wn">${esc(n)}</small>`:""}</div></div>`}).join("");
+  if(!hits.length)return `<p class="wq"><b>${esc(w)}</b> · ništa u naredna 4 dana</p>${histCard(w,i)}`;
+  return `<div class="wgrp${hits.length?" bad":""}"><div class="wh"><b>${esc(w)}</b>${places.length?`<span>${esc(places.join(", "))}</span>`:""}</div>${lines||`<p class="wnone">Nema najavljenih isključenja u naredna 4 dana.</p>`}${histCard(w,i)}</div>`;
 }
 function watchUI(){
   $("#chips").innerHTML=watch.map((w,i)=>`<span class="chip">${esc(w)}<button data-i="${i}" aria-label="Ukloni ${esc(w)}">×</button></span>`).join("");
   if(!watch.length){$("#alert").innerHTML="";return}
   if(!D.length){$("#alert").innerHTML="";return}
   watch.forEach(histFor);
-  const h=D.filter(x=>(x.to||x.date)>=TODAY&&mine(x)&&status(x).c!=="done");
-  $("#alert").innerHTML=h.length?`<div class="alert bad">${h.map(x=>`<div><strong>${esc(KN[x.k])}</strong> ${esc(x.to?(x.date<=TODAY?"u toku":"od "+longDate(x.date)):x.date===TODAY?"danas":longDate(x.date))} ${esc(x.t)} · ${esc(x.o)}${x.k==="r"?" · "+esc(x.u):""}</div>`).join("")}</div>`:`<div class="alert ok">Za tvoje ulice nema najavljenih isključenja u naredna 4 dana. Ipak nemaš struju ili vodu? <a href="#reports" id="toRep" style="color:inherit;font-weight:600">Prijavi</a></div>`;
-  $("#alert").insertAdjacentHTML("beforeend",histLine());
+  $("#alert").innerHTML=watch.map(watchBlock).join("")+`<p class="wrep">Nemaš struju ili vodu, a nema najave? <a href="#reports" id="toRep">Prijavi</a></p>`;
 }
-const facts=()=>{const dl=$("#dateline");if(dl){const d=new Date().toLocaleDateString("sr-Latn-RS",{weekday:"long",day:"numeric",month:"long"});dl.innerHTML=`<b>${esc(cap(d))}</b> · ${esc(dl.dataset.tail||"struja, voda, grejanje i radovi na putu")}`}if(!D.length)return;const t=D.filter(x=>on(x,TODAY)&&x.k!=="r");$("#f1").textContent=t.length;const fl=$("#f1l");if(fl)fl.textContent=(t.length%10===1&&t.length%100!==11?"isključenje":"isključenja")+" danas";const w=t.filter(x=>x.k==="w"&&x.s==="k"&&x.c==="bg").length;$("#f2").textContent=w;const wl=$("#f2l");if(wl)wl.textContent=(w%10===1&&w%100!==11?"kvar":w%10>=2&&w%10<=4&&(w%100<12||w%100>14)?"kvara":"kvarova")+" na vodi"};
+const facts=()=>{const dl=$("#dateline");if(dl){const d=new Date().toLocaleDateString("sr-Latn-RS",{weekday:"long",day:"numeric",month:"long"});dl.innerHTML=`<b>${esc(cap(d))}</b> · ${esc(dl.dataset.tail||"struja, voda, grejanje i radovi na putu")}`}if(!D.length)return;const t=D.filter(x=>counted(x,TODAY));$("#f1").textContent=t.length;const fl=$("#f1l");if(fl)fl.textContent=(t.length%10===1&&t.length%100!==11?"isključenje":"isključenja")+" danas";const w=t.filter(x=>x.k==="w"&&x.s==="k"&&x.c==="bg").length;$("#f2").textContent=w;const wl=$("#f2l");if(wl)wl.textContent=(w%10===1&&w%100!==11?"kvar":w%10>=2&&w%10<=4&&(w%100<12||w%100>14)?"kvara":"kvarova")+" na vodi"};
 // sat od 24 sata oko mape: današnja isključenja po satima, kazaljka pokazuje sada
 function drawDial(){
   const el=$("#dial");if(!el)return;
@@ -295,21 +331,30 @@ const setSeg=(sel,val,attr)=>$(sel).querySelectorAll("button").forEach(x=>x.setA
 let tt;const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),3000)};
 
 $("#ttl").addEventListener("click",e=>{if(e.target.id==="fox"){fo=null;all()}});
-$("#city").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;city=b.dataset.c;fo=null;setSeg("#city",city,"c");all()});
+$("#city").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;city=b.dataset.c;fo=null;mview=null;setSeg("#city",city,"c");all()});
 $("#day").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;day=b.dataset.d;all()});
 $("#kinds").addEventListener("click",e=>{const b=e.target.closest(".kb");if(!b)return;kind=kind===b.dataset.k?null:b.dataset.k;all()});
 $("#q").addEventListener("input",e=>{q=e.target.value.trim();list()});
 $("#wf").addEventListener("submit",e=>{e.preventDefault();const v=$("#wi").value.trim();if(v&&!watch.includes(v)){watch.push(v);save();pushSync();track("dodata-ulica")}$("#wi").value="";all();pushUI()});
 $("#alert").addEventListener("click",e=>{if(e.target.id==="toRep"){e.preventDefault();repOpen=true;renderReports();$("#reports").scrollIntoView({behavior:RM?"auto":"smooth"});const w=watch[watch.length-1]||"";setTimeout(()=>{const ru=$("#ru");if(ru){ru.value=w.split(",")[0];ru.focus()}},300)}});
 $("#chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;watch.splice(+b.dataset.i,1);save();pushSync();all();pushUI()});
-$("#list").addEventListener("click",async e=>{const b=e.target.closest(".cp");if(!b)return;const x=D[+b.dataset.id];
+$("#list").addEventListener("click",async e=>{
+  const j=e.target.closest(".jump");if(j){day=j.dataset.d;all();$("#spisak").scrollIntoView({behavior:RM?"auto":"smooth"});return}
+  const b=e.target.closest(".cp");if(!b||b.classList.contains("dots"))return;const x=D[+b.dataset.id];
+  const mm=b.closest("details.mm");if(mm)mm.open=false;
   if(b.classList.contains("pr")){printNotice(x);return}
   if(b.classList.contains("mp")){const el=document.getElementById("mp"+x.id);const open=!OPENMAP.has(x.id);
     if(open){OPENMAP.add(x.id);el.hidden=false;showMap(x,el);track("mapa-ulice")}else{OPENMAP.delete(x.id);el.hidden=true}
     b.textContent=open?"Sakrij mapu":"Mapa";b.setAttribute("aria-expanded",open);return}
   const m=`Obaveštenje: ${KN[x.k].toLowerCase()} ${x.date===TODAY?"danas":longDate(x.date)} ${x.t}. ${x.o}: ${x.u.length>300?x.u.slice(0,300)+"…":x.u}. Izvor: ${x.src}`;
   try{await navigator.clipboard.writeText(m);toast("Kopirano, nalepi u Viber grupu zgrade");track("kopirano")}catch(err){toast("Kopiranje nije dozvoljeno ovde")}});
+// otvoren je najviše jedan meni "⋯"; klik van njega ga zatvara
+document.addEventListener("click",e=>{document.querySelectorAll("details.mm[open]").forEach(d=>{if(!d.contains(e.target))d.open=false})});
 const pick=g=>{city=g.dataset.c;fo=null;setSeg("#city",city,"c");if(g.dataset.o){q=g.dataset.o;$("#q").value=q}else{q="";$("#q").value=""}all();$("#spisak").scrollIntoView({behavior:RM?"auto":"smooth"})};
+const pickO=g=>{city="bg";fo=g.dataset.o;q="";$("#q").value="";setSeg("#city",city,"c");all();$("#spisak").scrollIntoView({behavior:RM?"auto":"smooth"})};
+$("#bgo").addEventListener("click",e=>{const g=e.target.closest(".op");if(g)pickO(g)});
+$("#bgo").addEventListener("keydown",e=>{const g=e.target.closest(".op");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();pickO(g)}});
+$("#mview").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;mview=b.dataset.v;drawMap()});
 $("#spots").addEventListener("click",e=>{const g=e.target.closest(".spot");if(g)pick(g)});
 $("#spots").addEventListener("keydown",e=>{const g=e.target.closest(".spot");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();pick(g)}});
 
@@ -345,6 +390,8 @@ function placeField(){
 function renderReports(){
   const v=REP.filter(x=>x.c===city&&(!kind||x.k===kind));
   const done=new Set(myRep);
+  const empty=!v.length&&!repOpen;$("#reports").classList.toggle("one",empty);
+  if(empty){$("#reports").innerHTML=`<div class="rone"><span><b>Prijavili građani:</b> nema prijava (${esc({bg:"Beograd",ns:"Novi Sad",rs:"ostatak Srbije"}[city])}, poslednja 3 sata)</span><button class="rbtn" id="ropen" aria-expanded="false">Nemam ni ja · prijavi</button></div>`;return}
   $("#reports").innerHTML=`<div class="rhead"><div><h3>Prijavili građani</h3><p>Nemaš struju, vodu ili grejanje, a nema najave? Javi, da i drugi vide.</p></div><button class="rbtn" id="ropen" aria-expanded="${repOpen}">${repOpen?"Zatvori":"Nemam ni ja · prijavi"}</button></div>
   <form class="rform${repOpen?" on":""}" id="rform" novalidate>
     <div><span class="lbl2">Šta nemaš?</span><div class="kpick" role="group" aria-label="Šta nemaš">${["e","w","h"].map(k=>`<button type="button" class="${k}" data-k="${k}" aria-pressed="${rk===k}"><i style="background:${KC[k]}"></i>${KN[k]}</button>`).join("")}</div></div>
@@ -422,13 +469,19 @@ async function pushDisable(){
 async function pushSync(){if(!pushOn||!pushSupported())return;const sub=await SWR.pushManager.getSubscription();if(sub)pushSave(sub).catch(()=>{})}
 function pushUI(msg){
   const box=$("#pushbox");if(!box)return;
-  if(isIOS&&!standalone){box.innerHTML=`<span class="note">Na iPhone-u obaveštenja rade kad sajt dodaš na početni ekran: dugme <b>Deli</b> → <b>Dodaj na početni ekran</b>, pa ga otvori odatle.</span>`;return}
-  if(!pushSupported()){box.innerHTML=`<span class="note">Ovaj pregledač ne podržava obaveštenja. Otvori sajt u Chrome-u, Firefox-u ili Safariju.</span>`;return}
+  if(isIOS&&!standalone){box.innerHTML=`<details class="pinfo"><summary><span class="ii" aria-hidden="true">i</span>Obaveštenja na iPhone-u</summary><p>Rade kad sajt dodaš na početni ekran: dugme <b>Deli</b> → <b>Dodaj na početni ekran</b>, pa ga otvori odatle.</p></details>`;return}
+  if(!pushSupported()){box.innerHTML=`<details class="pinfo"><summary><span class="ii" aria-hidden="true">i</span>Obaveštenja nisu dostupna ovde</summary><p>Ovaj pregledač ne podržava obaveštenja. Otvori sajt u Chrome-u, Firefox-u ili Safariju.</p></details>`;return}
   box.innerHTML=pushOn?`<button class="pushbtn on" id="pushoff" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8.5 3 8.5H3S6 15 6 8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg> Obaveštenja uključena · isključi</button><span class="note"${msg?' role="status"':""}>${msg?esc(msg):"Javljamo za "+(watch.length===1?"tvoju ulicu":watch.length+" ulice")+"."}</span>`
     :`<button class="pushbtn" id="pushon" type="button"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8.5 3 8.5H3S6 15 6 8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg> Uključi obaveštenja</button><span class="note">Veče pre isključenja i čim se objavi kvar.</span>`;
 }
 $("#pushbox").addEventListener("click",e=>{if(e.target.closest("#pushon"))pushEnable().catch(err=>toast(err.message));if(e.target.closest("#pushoff"))pushDisable()});
 $("#simcta").addEventListener("click",()=>{$("#wi").scrollIntoView({behavior:RM?"auto":"smooth",block:"center"});setTimeout(()=>{if(watch.length&&pushSupported()&&!pushOn)pushEnable().catch(err=>toast(err.message));else $("#wi").focus()},400)});
+// telefon: rezultat pretrage i spisak odmah ispod polja za ulicu, mapa i brojevi ispod spiska
+const MQ=matchMedia("(max-width:640px)");
+function placeMobile(){const mw=$(".mapwrap"),fc=$("#facts"),slot=$("#mslot");if(!mw||!fc||!slot)return;
+  if(MQ.matches){slot.querySelector(".in").append(fc,mw);slot.hidden=false}else{$(".hero").append(mw);$(".htxt").append(fc);slot.hidden=true}}
+if(MQ.addEventListener)MQ.addEventListener("change",placeMobile);else MQ.addListener(placeMobile);
+placeMobile();
 // adresa ?grad=bg|ns|rs otvara taj grad
 {const g=new URLSearchParams(location.search).get("grad");if(["bg","ns","rs"].includes(g)){city=g;setSeg("#city",city,"c")}}
 // stranica za jednu opštinu ili grad (npr. /beograd/zemun/) postavlja window.PRESET
@@ -445,7 +498,7 @@ async function load(){
   if(!data){$("#list").innerHTML='<p class="empty">Podaci trenutno nisu dostupni. Pokušaj ponovo za par minuta.</p>';return}
   D=data.items.filter(x=>x.date&&(x.to||x.date)>=TODAY);D.forEach((x,i)=>x.id=i);
   const f=new Date(data.fetched);
-  $("#upd").textContent="Ažurirano "+(ymd(f)===TODAY?"danas":f.toLocaleDateString("sr-Latn-RS",{day:"numeric",month:"numeric"}))+" u "+f.toLocaleTimeString("sr-Latn-RS",{hour:"2-digit",minute:"2-digit"});
+  $("#upd").innerHTML='<span class="uw">Ažurirano </span>'+esc((ymd(f)===TODAY?"danas":f.toLocaleDateString("sr-Latn-RS",{day:"numeric",month:"numeric"}))+" u "+f.toLocaleTimeString("sr-Latn-RS",{hour:"2-digit",minute:"2-digit"}));
   // zakazano preuzimanje je svakog sata: ako su podaci stariji od 3 sata, reci to otvoreno
   if(apiOK&&Date.now()-f>3*36e5){$("#upd").classList.add("late");$("#upd").textContent="Podaci kasne · "+$("#upd").textContent.replace(/^Ažurirano /,"poslednji put ")}
   if(!D.length&&data.items.length){ // snimak je stariji: prikaži ga sa njegovim datumima
@@ -454,7 +507,7 @@ async function load(){
   }
   all();
   if(data.fetched!==lastFetched){lastFetched=data.fetched;sweepOnce()}
-  const r=$("#chat").getBoundingClientRect();if(r.top<innerHeight&&r.bottom>0)sim();
+  sim(); // primer obaveštenja sa današnjim podacima
 }
 all();load();loadReports();pushUI();
 // dok je stranica otvorena, proveri nove podatke na 10 minuta (server ih osvežava svakog sata)
