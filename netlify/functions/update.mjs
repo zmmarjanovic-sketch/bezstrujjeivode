@@ -27,6 +27,11 @@ export default async () => {
     const old = (await store.get("h/" + date, { type: "json" })) || [];
     await store.setJSON("h/" + date, mergeDay(old, items));
   }
+  // jednom dnevno (u 6h po beogradskom vremenu) nova objava sajta osveži spisak upisan u stranice za pretraživače
+  const hook = process.env.BUILD_HOOK_URL;
+  if (hook && new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Belgrade", hour: "2-digit", hourCycle: "h23" }).format(new Date()) === "06") {
+    try { await fetch(hook, { method: "POST", signal: AbortSignal.timeout(5000) }); console.log("Pokrenuta nova objava (spisak u stranicama)"); } catch (e) { console.error("Build hook:", e.message); }
+  }
   // obaveštenja na telefon
   try { console.log("Obaveštenja:", await sendAll(getStore("push"), data.items)); } catch (e) { console.error("Obaveštenja nisu poslata:", e.message); }
   console.log(`Sačuvano ${data.count} isključenja`, data.errors.length ? data.errors : "");
