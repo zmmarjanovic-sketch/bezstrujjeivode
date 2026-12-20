@@ -16,7 +16,7 @@ const regOf = (path) => Object.entries(EDS_PAGES).find(([, p]) => path.startsWit
 const items = [];
 for (const [path, html] of Object.entries(eds)) items.push(...parseEds(html, regOf(path), EDS_BASE + path));
 const kv = parseBvkKvarovi(readFileSync(new URL("fixtures/bvk-kvarovi.html", here), "utf8"));
-const pl = parseBvkPlanirani(readFileSync(new URL("fixtures/bvk-planirani.html", here), "utf8"));
+const pl = parseBvkPlanirani(readFileSync(new URL("fixtures/bvk-planirani.html", here), "utf8"), new Date("2026-12-02T10:00:00Z"));
 const beo = parseBeoKvarovi(readFileSync(new URL("fixtures/beo-kvarovi.html", here), "utf8"));
 const vns = parseVikNs(JSON.parse(readFileSync(new URL("fixtures/vikns.json", here), "utf8")));
 const top = parseNsToplana(JSON.parse(readFileSync(new URL("fixtures/nstoplana.json", here), "utf8")));
@@ -175,12 +175,12 @@ console.log("✓ mapa zatvorenih ulica: spremljene mape se učitavaju");
   assert.equal(all.length, 1, "isto upozorenje se ne šalje ponovo");
   assert.equal(st.sources["bvk-kvarovi"].since, new Date(Date.UTC(2026, 11, 3, 3)).toISOString());
   run({}, 5); assert.equal(all.length, 2); assert.equal(all[1].kind, "up"); assert.ok(st.ok);
-  // EDS Beograd prazan 12 sati zaredom → sumnjivo; radovi na putu smeju da budu prazni
-  for (let h = 6; h < 18; h++) run({ "eds-bg": { n: 0, err: null }, "gsp-ns": { n: 0, err: null } }, h);
-  assert.equal(all.length, 3); assert.match(all[2].title, /Beograd \(EDS\)/);
-  assert.ok(!st.sources["gsp-ns"].down);
+  // prazan izvor bez greške nije pao: "Radi, nema novih objava" (sivo), bez upozorenja
+  for (let h = 6; h < 90; h++) run({ "eds-bg": { n: 0, err: null }, "bvk-planirani": { n: 0, err: null } }, h);
+  assert.equal(all.length, 2, "prazan izvor ne šalje upozorenje");
+  assert.ok(!st.sources["bvk-planirani"].down && st.sources["bvk-planirani"].quiet && st.ok);
   writeFileSync(new URL("../test/fixtures/health-sample.json", import.meta.url), JSON.stringify(st));
-  console.log("✓ nadzor izvora: upozorenje posle 3 greške ili 12 praznih sati, bez ponavljanja");
+  console.log("✓ nadzor izvora: upozorenje samo posle 3 greške, prazan izvor je siv");
 }
 // --- prepoznavanje ulice u drugom padežu
 {
@@ -225,4 +225,62 @@ console.log("✓ mapa zatvorenih ulica: spremljene mape se učitavaju");
   assert.deepEqual(r.hours, { e: 5, w: 3.5, h: 0 });
   assert.equal(r.days, 2);
   console.log("✓ istorija ulice: broj isključenja i ukupno sati, bez duplikata");
+}
+// --- zaglavlja zahteva moraju biti ASCII (slovo „š“ u user-agent-u je oborilo sve izvore na Netlify-ju)
+{
+  for (const f of ["../lib/scrape.mjs", "../lib/geo.mjs"]) {
+    const s = readFileSync(new URL(f, import.meta.url), "utf8");
+    for (const m of s.matchAll(/"user-agent":\s*"([^"]*)"|const UA = "([^"]*)"/g)) {
+      const v = m[1] || m[2];
+      assert.ok(/^[\x20-\x7e]*$/.test(v), "user-agent mora biti ASCII: " + v);
+      new Request("https://example.rs", { headers: { "user-agent": v } });
+    }
+  }
+  console.log("✓ zaglavlja zahteva su ASCII");
+}
+
+// ulica upisana bez kvačica i skraćeno ime u objavi
+{
+  const { matches } = await import("../lib/history.mjs");
+  const x = { o: "Zvezdara", u: "D. Vasića 5-15, Dragiše Mašina 2", k: "e", date: "2026-12-06" };
+  const y = { o: "Zvezdara", u: "Dragiše Vasića: 3-9", k: "e", date: "2026-12-06" };
+  const z = { o: "Zvezdara", u: "Vasića Đurđa 3", k: "e", date: "2026-12-06" };
+  const ok = matches(x, "dragise vasica") && matches(y, "dragise vasica") && matches(y, "Драгише Васића") && !matches(z, "dragise vasica");
+  if (!ok) { console.error("✗ ulica bez kvačica / skraćeno ime", matches(x, "dragise vasica"), matches(y, "dragise vasica"), matches(z, "dragise vasica")); process.exitCode = 1; }
+  else console.log("✓ ulica bez kvačica i skraćeno ime (D. Vasića)");
+}
+
+// --- BVK planirani: prazna stranica, promenjen izgled, stara kopija
+{
+  assert.deepEqual(parseBvkPlanirani('<section class="av_toggle_section" data-title="Нема планираних радова на водоводној мрежи"><div class="toggle_content">x</div></section>'), [], "\"Nema planiranih radova\" je ispravno prazno");
+  assert.throws(() => parseBvkPlanirani("<html><body><p>Nova stranica</p></body></html>"), /nepoznat izgled/);
+  assert.throws(() => parseBvkPlanirani(readFileSync(new URL("fixtures/bvk-planirani.html", here), "utf8"), new Date("2027-01-20T10:00:00Z")), /stara kopija/);
+  console.log("✓ BVK planirani: prazno je u redu, promenjen izgled i stara kopija su greška");
+}
+// --- server: bez prošlih stavki i bez smeća iz teksta
+{
+  const { cleanItem, isCurrent } = await import("../lib/scrape.mjs");
+  const x = cleanItem({ k: "r", date: "2026-11-14", to: "2026-12-16", u: "Radovi", n: "Vaš pregledač ne podržava audio element Slušaj vest Radovi podrazumevaju zauzeće" });
+  assert.equal(x.n, "Radovi podrazumevaju zauzeće");
+  assert.ok(!isCurrent(x, "2026-12-19") && isCurrent(x, "2026-12-16") && isCurrent({ date: "2026-12-19" }, "2026-12-19"));
+  assert.ok(!("n" in cleanItem({ u: "a", n: "Slušaj vest" })));
+  console.log("✓ server: prošle stavke i smeće iz teksta se izbacuju");
+}
+// --- prazni dani i padeži
+{
+  await import("../public/sr.js");
+  const SR = globalThis.SR;
+  assert.equal(SR.acc("Zvezdara"), "Zvezdaru");
+  assert.equal(SR.acc("Vračar"), "Vračar");
+  assert.equal(SR.acc("Novi Beograd"), "Novi Beograd");
+  assert.equal(SR.acc("Palilula"), "Palilulu");
+  assert.equal(SR.acc("Bačka Palanka"), "Bačku Palanku");
+  assert.equal(SR.acc("Sremski Karlovci"), "Sremske Karlovce");
+  assert.equal(SR.acc("Užice"), "Užice");
+  const L = SR.emptyLine({ kind: "e", day: "2026-12-19", today: "2026-12-19", city: "bg", next: { date: "2026-12-21", o: "Zvezdara", t: "08:30–14:00" } });
+  assert.equal(L.text + " " + L.next, "Danas nema planiranih isključenja struje u Beogradu. Sledeće: pon 21. 12, Zvezdara 08:30–14:00");
+  assert.equal(SR.emptyLine({ kind: "w", day: "2026-12-20", today: "2026-12-19", city: "bg", o: "Zvezdara" }).text, "Sutra nema najavljenih isključenja vode za Zvezdaru.");
+  assert.equal(SR.emptyLine({ kind: "h", day: "2026-12-21", today: "2026-12-19", city: "bg", o: "Vračar" }).text, "U ponedeljak 21. 12. nema najavljenih prekida grejanja za Vračar.");
+  assert.equal(SR.emptyLine({ kind: "r", day: "2026-12-19", today: "2026-12-19", city: "ns", next: null }).next, "");
+  console.log("✓ prazni dani: tekst i padeži (za Zvezdaru, za Vračar, Sledeće: pon 21. 12)");
 }
