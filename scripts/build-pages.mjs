@@ -3,10 +3,15 @@
 // 2) pravi posebnu stranicu za svaku beogradsku opštinu i veće mesto (/beograd/zemun/, /nis/ …)
 //    da bi ljudi našli sajt kad guglaju „nestanak struje Zemun“
 // 3) pravi sitemap.xml i robots.txt
-// 4) ako je postavljen GOATCOUNTER, dodaje brojanje poseta (bez kolačića)
+// 4) u svaku stranicu upisuje trenutni spisak (danas i naredna 3 dana) i JSON-LD (WebSite + ItemList),
+//    da pretraživači vide isključenja i bez JavaScript-a (podaci sa /api/data; zakazana funkcija
+//    jednom dnevno pokreće novu objavu preko BUILD_HOOK_URL, pa spisak ostaje svež)
+// 5) ako je postavljen GOATCOUNTER, dodaje brojanje poseta (bez kolačića)
 // Lokalno: node scripts/build-pages.mjs        (napravi stranice)
 //          node scripts/build-pages.mjs --clean (obriše ih)
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
+import "../public/sr.js";
+const SR = globalThis.SR;
 
 const PUB = new URL("../public/", import.meta.url);
 const SITE = (process.env.URL || "").replace(/\/$/, "");
@@ -52,11 +57,56 @@ const placesNav = `<nav class="places" aria-label="Isključenja po mestima">
 <div><b>Vojvodina i ostala Srbija</b> ${PAGES.filter((p) => p.c !== "bg").map((p) => link(p, p.name)).join(" ")}</div>
 </nav>`;
 
+// ---------- podaci za spisak u HTML-u ----------
+const belgradeDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Belgrade", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const TODAY = belgradeDay();
+const DAYS = [0, 1, 2, 3].map((n) => SR.plus(TODAY, n));
+async function loadData() {
+  const url = process.env.DATA_URL || (SITE ? SITE + "/api/data" : "");
+  if (url) {
+    try { const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { "user-agent": "BezStrujeIVode-build/1.0" } }); if (r.ok) { const d = await r.json(); if (d?.items?.length) return d.items; } }
+    catch (e) { console.log("Spisak za stranice: /api/data nije dostupan (" + e.message + ")"); }
+  }
+  return [];
+}
+const ITEMS = (await loadData()).filter((x) => x.date && (x.to || x.date) >= TODAY);
+const KN = { e: "Struja", w: "Voda", h: "Grejanje", r: "Radovi" };
+const onDay = (x, d) => (x.to ? x.date <= d && d <= x.to : x.date === d);
+const ddmm = (iso) => `${+iso.slice(8, 10)}. ${+iso.slice(5, 7)}.`;
+const WD = ["nedelja", "ponedeljak", "utorak", "sreda", "četvrtak", "petak", "subota"];
+const dayHead = (d, i) => (i === 0 ? "Danas" : i === 1 ? "Sutra" : WD[new Date(d + "T12:00:00Z").getUTCDay()].replace(/^./, (c) => c.toUpperCase())) + ", " + ddmm(d);
+const short = (s, n) => (String(s).length > n ? String(s).slice(0, n).replace(/[,\s]+\S*$/, "") + "…" : String(s));
+const CITYLOC = { bg: "u Beogradu", ns: "u Novom Sadu", rs: "u ostatku Srbije" };
+function prerender(p) {
+  const mine = ITEMS.filter((x) => x.c === p.c && (!p.o || x.o === p.o));
+  let html = "", ld = [];
+  DAYS.forEach((d, i) => {
+    const v = mine.filter((x) => onDay(x, d)).slice(0, 40);
+    html += `<section class="pre"><h3 class="preh">${esc(dayHead(d, i))}</h3>`;
+    if (!v.length) {
+      html += ["e", "w", "h"].map((k) => `<p class="nl"><span class="dot ${k}" aria-hidden="true"></span><span>${esc(SR.emptyLine({ kind: k, day: d, today: TODAY, city: p.c, o: p.o }).text)}</span></p>`).join("");
+    } else {
+      const g = {}; v.forEach((x) => (g[x.o] = g[x.o] || []).push(x));
+      html += Object.keys(g).sort((a, b) => a.localeCompare(b, "sr")).map((o) => `<div class="grp"><h3>${esc(o)}</h3>${g[o].map((x) => `<div class="row"><span class="dot ${x.k}" aria-hidden="true"></span><div><p class="u">${esc(short(x.u, 220))}</p><p class="s">${esc(x.o)}<span class="tag t-${x.k}">${KN[x.k]}</span>${x.s === "k" ? '<span class="tag k">kvar</span>' : ""}</p></div><div class="tm">${esc(x.t)}</div></div>`).join("")}</div>`).join("");
+      for (const x of v) if (ld.length < 30) ld.push({ "@type": "ListItem", position: ld.length + 1, name: `${KN[x.k]} · ${x.o} · ${ddmm(d)} ${x.t}`, description: short(x.u, 200) });
+    }
+    html += "</section>";
+  });
+  return { html, ld };
+}
+function withList(h, p, url) {
+  if (!ITEMS.length) return h;
+  const { html, ld } = prerender(p);
+  h = h.replace('<div id="list"></div>', `<div id="list" data-pre="1">${html}</div>`);
+  const list = { "@context": "https://schema.org", "@type": "ItemList", name: `Isključenja struje, vode i grejanja ${p.loc}`, url, numberOfItems: ld.length, itemListElement: ld };
+  return h.replace("</head>", `<script type="application/ld+json">${JSON.stringify(list).replace(/</g, "\\u003c")}</script>\n</head>`);
+}
+
 let tpl = readFileSync(new URL("index.html", PUB), "utf8");
 if (SITE) tpl = tpl.replaceAll("__SITE_URL__", SITE);
 tpl = tpl.replace("</head>", gcTag).replace("<!--MESTA-->", placesNav);
 // početna strana
-writeFileSync(new URL("index.html", PUB), tpl.replace("</head>", SITE ? `<link rel="canonical" href="${SITE}/">\n</head>` : "</head>"));
+writeFileSync(new URL("index.html", PUB), withList(tpl.replace("</head>", SITE ? `<link rel="canonical" href="${SITE}/">\n</head>` : "</head>"), PAGES[0], (SITE || "") + "/"));
 
 function page(p) {
   const url = (SITE || "__SITE_URL__") + "/" + p.path;
@@ -72,14 +122,16 @@ function page(p) {
   { const tail = `struja, voda, grejanje i radovi · ${p.kind === "opština" ? "opština " + p.name : p.name}`;
     sw(/<p class="eyebrow" id="dateline">[^<]*<\/p>/.exec(h)?.[0] || "<p class=\"eyebrow\" id=\"dateline\">", `<p class="eyebrow" id="dateline" data-tail="${esc(tail)}">${esc(tail.charAt(0).toUpperCase() + tail.slice(1))}</p>`); }
   sw(/<h1 class="display">[\s\S]*?<\/h1>/.exec(h)[0], `<h1 class="display">Bez struje<br>ili vode<br><span>${esc(p.loc)}?</span></h1>`);
-  sw(/<p class="lead">[^<]*<\/p>/.exec(h)[0], `<p class="lead">Upiši svoju ulicu i odmah vidiš da li te čeka isključenje ${esc(p.loc)}: danas i narednih dana. Podaci Elektrodistribucije, vodovoda i toplana, osveženi svakog sata.</p>`);
+  sw(/<p class="lead">[\s\S]*?<\/p>/.exec(h)[0], `<p class="lead">Upiši svoju ulicu i odmah vidiš da li te čeka isključenje ${esc(p.loc)}: danas i narednih dana.<span class="lead2"> Podaci Elektrodistribucije, vodovoda i toplana, osveženi svakog sata.</span></p>`);
   sw('<a class="logo" href="#"', '<a class="logo" href="/"');
   sw('href="og.jpg"', 'href="/og.jpg"');
   sw('<script src="addr.js"></script>', `<script>window.PRESET=${JSON.stringify({ c: p.c, o: p.o || null })}</script>\n<script src="/addr.js"></script>`);
+  sw('<script src="sr.js"></script>', '<script src="/sr.js"></script>');
+  sw('<script src="bgmap.js"></script>', '<script src="/bgmap.js"></script>');
   sw('<script src="qr.js"></script>', '<script src="/qr.js"></script>');
   sw('<script src="streetmap.js"></script>', '<script src="/streetmap.js"></script>');
   sw('<script src="app.js"></script>', '<script src="/app.js"></script>');
-  return h;
+  return withList(h, p, url);
 }
 
 for (const p of PAGES) {
@@ -97,4 +149,5 @@ if (SITE) {
   writeFileSync(new URL("sitemap.xml", PUB), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`);
 }
 writeFileSync(new URL("robots.txt", PUB), `User-agent: *\nAllow: /\nDisallow: /api/\n${SITE ? `Sitemap: ${SITE}/sitemap.xml\n` : ""}`);
+console.log(`Spisak u HTML-u: ${ITEMS.length ? ITEMS.length + " stavki, " + DAYS[0] + "–" + DAYS[3] : "bez podataka (stranice se pune u pregledaču)"}`);
 console.log(`Napravljeno ${PAGES.length} stranica mesta${SITE ? " i sitemap.xml" : ""}${GC ? ", brojanje poseta uključeno" : ""}`);
