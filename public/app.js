@@ -429,7 +429,7 @@ function drawDial(){
   el.innerHTML=h;
 }
 setInterval(drawDial,60000);
-const all=()=>{days();kinds();list();watchUI();drawMap();drawDial();facts();if(typeof renderReports==="function")renderReports()};
+const all=()=>{days();kinds();list();watchUI();drawMap();drawDial();facts();if(typeof renderReports==="function")renderReports();if(typeof renderTop==="function")renderTop()};
 const setSeg=(sel,val,attr)=>$(sel).querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset[attr]===val));
 let tt;const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),3000)};
 
@@ -533,6 +533,22 @@ $("#reports").addEventListener("submit",async e=>{
   renderReports();
 });
 setInterval(()=>{if(repMode==="api"&&!repOpen)loadReports()},120000);
+// --- gde je najviše kvarova u poslednjih 30 dana (Beograd po opštinama, ostalo po mestima)
+let TOP=null;
+async function loadTop(){try{const r=await fetch("/api/top?days=30");if(r.ok){TOP=await r.json();renderTop()}}catch(e){}}
+const TOPN={bg:"u Beogradu",ns:"u Novom Sadu i okolini",rs:"u ostatku Srbije"};
+function renderTop(){
+  const sec=$("#top");if(!sec)return;const L=TOP&&TOP[city]||[];
+  if(L.length<3){sec.hidden=true;return}
+  sec.hidden=false;const max=L[0].n;
+  $("#topttl").textContent="Gde je najviše kvarova "+TOPN[city];
+  $("#topsub").textContent=`Poslednjih 30 dana, po ${city==="bg"?"opštinama":"mestima"}. Računaju se kvarovi na vodovodu i grejanju, ne planirani radovi.`;
+  const KW={w:"voda",h:"grejanje",e:"struja"};
+  $("#toplist").innerHTML=L.map((x,i)=>{const parts=["w","h","e"].filter(k=>x.k[k]);
+    const bar=parts.map(k=>`<i class="${k}" style="width:${(x.k[k]/max*100).toFixed(1)}%"></i>`).join("");
+    return `<li><button type="button" class="trow" data-o="${esc(x.o)}"><span class="tn">${i+1}</span><span class="tnm">${esc(x.o)}</span><span class="tbar" aria-hidden="true">${bar}</span><span class="tc">${esc(pl(x.n,"kvar","kvara","kvarova"))}</span><small class="tk">${esc(parts.map(k=>KW[k]+" "+x.k[k]).join(" · "))}</small></button></li>`}).join("");
+}
+$("#toplist").addEventListener("click",e=>{const b=e.target.closest(".trow");if(!b)return;fo=b.dataset.o;q="";$("#q").value="";all();$("#spisak").scrollIntoView({behavior:RM?"auto":"smooth"});track("top-opstina")});
 
 // --- ćirilica / latinica
 const DIG=[["DŽ","Џ"],["Dž","Џ"],["dž","џ"],["LJ","Љ"],["Lj","Љ"],["lj","љ"],["NJ","Њ"],["Nj","Њ"],["nj","њ"]];
@@ -624,7 +640,7 @@ async function load(){
   if(data.fetched!==lastFetched){lastFetched=data.fetched;sweepOnce()}
   sim(); // primer obaveštenja sa današnjim podacima
 }
-all();load();loadReports();pushUI();
+all();load();loadReports();loadTop();pushUI();
 // dok je stranica otvorena, proveri nove podatke na 10 minuta (server ih osvežava svakog sata)
 setInterval(()=>{if(apiOK&&!document.hidden)load()},10*60*1000);
 setInterval(list,60000);
