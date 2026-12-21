@@ -629,6 +629,24 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
 .scq .gr{width:30px;height:30px;border-radius:8px;font-size:17px}
 .scq strong{color:var(--ink);font-weight:500}
 @media(max-width:640px){.hcard .hshare{min-height:44px}.tapb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.tapb>span{grid-column:1/-1;margin:0}.tb{min-height:44px;padding:0 8px}}
+
+/* ---- 21.12.: gde je najviše kvarova (rang lista sa tankim trakama) ---- */
+.topsub{margin:8px 0 20px;color:var(--mut);font-size:15px;max-width:60ch}
+.toplist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.toplist li{border-bottom:1px solid var(--line)}
+.trow{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:28px minmax(120px,200px) 1fr 96px;grid-template-areas:"n nm bar c" ". tk tk tk";column-gap:16px;row-gap:2px;align-items:center;padding:12px 0;cursor:pointer;transition:background-color .15s}
+.trow:hover{background:rgba(255,255,255,.03)}
+.trow:focus-visible{outline:2px solid var(--ink);outline-offset:-2px;border-radius:8px}
+.tn{grid-area:n;color:var(--mut);font-variant-numeric:tabular-nums;font-size:14px}
+.tnm{grid-area:nm;font-weight:500;font-size:16px}
+.tbar{grid-area:bar;display:flex;height:6px;border-radius:3px;background:rgba(255,255,255,.05);overflow:hidden}
+.tbar i{display:block;height:100%}
+.tbar i.w{background:var(--w)}.tbar i.h{background:var(--h)}.tbar i.e{background:var(--e)}
+.tc{grid-area:c;text-align:right;font-variant-numeric:tabular-nums;font-size:15px}
+.tk{grid-area:tk;color:var(--mut);font-size:13px}
+@media(max-width:640px){.trow{grid-template-columns:24px 1fr auto;grid-template-areas:"n nm c" ". bar bar" ". tk tk";row-gap:6px;padding:12px 0;min-height:44px}}
+/* kazaljka sata prolazi ispod uvećanog centra, ne preko njega */
+#bgmap{position:relative;z-index:1}
 </style>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Bez struje i vode","url":"__SITE_URL__/","inLanguage":"sr-Latn","description":"Planirana isključenja struje, vode i grejanja i radovi na putu u Srbiji, po ulicama, osveženo svakog sata."}</script>
 </head>
@@ -707,6 +725,14 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
 </section>
 
 <section class="band mslot" id="mslot" hidden aria-label="Mapa i brojevi"><div class="in"></div></section>
+
+<section class="band" id="top" hidden>
+  <div class="in">
+    <h2 id="topttl">Gde je najviše kvarova</h2>
+    <p class="topsub" id="topsub"></p>
+    <ol class="toplist" id="toplist"></ol>
+  </div>
+</section>
 
 <section class="band sim" id="obavestenja">
   <div class="in simgrid">
