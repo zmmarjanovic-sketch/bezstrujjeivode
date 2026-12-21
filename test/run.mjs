@@ -322,3 +322,16 @@ console.log("✓ mapa zatvorenih ulica: spremljene mape se učitavaju");
   assert.deepEqual([r.faults, r.planned], [1, 1]);
   console.log("✓ ocena ulice: kvar dvostruko, planirano jednom, sati bez struje/vode");
 }
+// --- gde najčešće puca: samo kvarovi, isti kvar više dana jednom, nepoznata opština se preskače
+{
+  const { topFaults } = await import("../lib/top.mjs");
+  const k = (date, kk, o, u, extra = {}) => ({ date, k: kk, s: "k", c: "bg", o, u, ...extra });
+  const t = topFaults([
+    { date: "2026-12-01", items: [k("2026-12-01", "w", "Zvezdara", "Mirijevski venac 29"), k("2026-12-01", "h", "Zvezdara", "Ustanička 10"), k("2026-12-01", "w", "Vračar", "Njegoševa 4"), k("2026-12-01", "h", "Beograd", "Nepoznata 1"), { date: "2026-12-01", k: "e", c: "bg", o: "Zvezdara", u: "Planirano 1" }] },
+    { date: "2026-12-02", items: [k("2026-12-02", "w", "Zvezdara", "Mirijevski venac 29"), k("2026-12-02", "w", "Vračar", "Krunska 2"), k("2026-12-02", "w", "Novi Sad", "Pionirska", { c: "ns" })] },
+  ]);
+  assert.deepEqual(t.bg.map((x) => [x.o, x.n]), [["Vračar", 2], ["Zvezdara", 2]]);
+  assert.deepEqual(t.bg[1].k, { w: 1, h: 1 });
+  assert.deepEqual(t.ns.map((x) => x.o), ["Novi Sad"]);
+  console.log("✓ gde najčešće puca: samo kvarovi, bez duplikata, bez nepoznate opštine");
+}
