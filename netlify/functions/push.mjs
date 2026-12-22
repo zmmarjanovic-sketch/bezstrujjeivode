@@ -36,13 +36,13 @@ export default async (req) => {
   const streets = (Array.isArray(b.streets) ? b.streets : []).map(clean).filter((x) => x.length >= 3).slice(0, 10);
   const k = subKey(s.endpoint);
   const old = (await store.get(k, { type: "json" })) || {};
-  await store.setJSON(k, { subscription: { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, streets, sent: old.sent || [], created: old.created || Date.now(), updated: Date.now() });
+  await store.setJSON(k, { subscription: { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, streets, ...(old.log ? { log: old.log } : { sent: old.sent || [] }), created: old.created || Date.now(), updated: Date.now() });
   // potvrda na telefonu odmah posle uključivanja, da korisnik vidi da radi
   let hello = false;
   if (b.hello && streets.length && process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
     try {
       webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:kontakt@example.com", process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
-      await webpush.sendNotification(s, JSON.stringify({ title: "Obaveštenja su uključena", body: "Javićemo ti kad se najavi isključenje za: " + streets.join(", "), tag: "dobrodoslica", url: "/" }), { TTL: 600 });
+      await webpush.sendNotification(s, JSON.stringify({ title: "Obaveštenja su uključena", body: "Javićemo ti kad se najavi isključenje za: " + streets.join("; "), tag: "dobrodoslica", url: "/" }), { TTL: 600 });
       hello = true;
     } catch (e) { console.error("Potvrda nije poslata:", e.statusCode || e.message); }
   }

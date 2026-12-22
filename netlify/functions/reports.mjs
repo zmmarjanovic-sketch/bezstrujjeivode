@@ -1,15 +1,15 @@
 // GET  /api/reports → grupe prijava iz poslednja 3 sata i koliko kvarovi obično traju
 // POST /api/reports {k, c, o, u} → nova prijava "nemam ni ja"
 // POST /api/reports {k, c, o, u, back: true} → "vratilo se" (iz toga učimo koliko kvar traje)
-// Kad 5 različitih ljudi iz iste ulice prijavi u 15 minuta, a služba nije ništa objavila,
+// Kad troje različitih ljudi iz iste ulice prijavi u 15 minuta, a služba nije ništa objavila,
 // obaveštenje dobiju svi koji prate tu ulicu.
-// Anonimno: čuva se samo skraćeni hash IP adrese (za zaštitu od spama), ne sama adresa.
+// Anonimno: čuva se samo skraćeni hash IP adrese i slučajne oznake pregledača (za zaštitu od spama), ne sama adresa.
 import { getStore } from "@netlify/blobs";
 import { createHash, randomBytes } from "node:crypto";
 import { validate, summarize, clusterKey, street, WINDOW_MS, KEEP_MS } from "../../lib/reports.mjs";
 import { crowdAlert, crowdMessage, durationSample, addSample, typical, ALERT_QUIET_MS, MAX_DUR } from "../../lib/crowd.mjs";
 import { matches } from "../../lib/history.mjs";
-import { local } from "../../lib/notify.mjs";
+import { local, isQuiet } from "../../lib/notify.mjs";
 import { sendCrowd } from "../../lib/send-push.mjs";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
@@ -43,15 +43,17 @@ export default async (req, context) => {
   if (error) return json({ error }, 400);
 
   const ip = context?.ip || req.headers.get("x-nf-client-connection-ip") || "";
-  const who = createHash("sha256").update(ip + "|" + (process.env.REPORT_SALT || "bez-struje")).digest("hex").slice(0, 16);
+  const hash = (v) => createHash("sha256").update(v + "|" + (process.env.REPORT_SALT || "bez-struje")).digest("hex").slice(0, 16);
+  // komšije na istom vaj-faju ili mobilnoj mreži imaju istu IP adresu, pa ih razlikuje oznaka pregledača
+  const who = hash(ip), p = hash(ip + "|" + String(body?.cid || "").slice(0, 40));
   const list = await recent(store, now);
-  const mine = list.filter((r) => r.who === who);
-  if (mine.filter((r) => now - r.t < 3600e3).length >= 6) return json({ error: "Previše prijava sa iste adrese. Pokušaj kasnije." }, 429);
+  const ipHour = list.filter((r) => r.who === who && now - r.t < 3600e3), mine = list.filter((r) => (r.p || r.who) === p);
+  if (ipHour.length >= 20 || mine.filter((r) => now - r.t < 3600e3).length >= 6) return json({ error: "Previše prijava sa iste adrese. Pokušaj kasnije." }, 429);
 
   const key = clusterKey(report);
   const tag = createHash("sha256").update(key).digest("hex").slice(0, 24);
   if (!mine.some((r) => clusterKey(r) === key && !!r.b === !!report.b)) {
-    const r = { ...report, t: now, who };
+    const r = { ...report, t: now, who, p };
     await store.setJSON(`r/${now}-${randomBytes(4).toString("hex")}`, r);
     list.push(r);
     try {
@@ -80,7 +82,8 @@ async function warnNeighbours(store, list, report, key, tag, now) {
   if (mark && now - mark.t < ALERT_QUIET_MS) return;
   const c = { k: report.k, c: report.c, o: report.o, u: street(report.u) };
   const latest = (await getStore("iskljucenja").get("latest", { type: "json" })) || {};
-  const { today } = local(new Date(now));
+  const { today, hour } = local(new Date(now));
+  if (isQuiet(hour)) return; // noću ne budimo ljude; ujutru sledeća prijava pokreće proveru
   const official = (latest.items || []).some((x) => x.k === c.k && (x.to || x.date) >= today && x.date <= today && matches(x, c.u + ", " + c.o));
   await store.setJSON("a/" + tag, { t: now, n: hit.n, official });
   if (official) return; // ljudi koji prate ulicu već su dobili obaveštenje službe
