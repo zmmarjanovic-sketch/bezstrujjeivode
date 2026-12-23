@@ -645,6 +645,42 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
 .tc{grid-area:c;text-align:right;font-variant-numeric:tabular-nums;font-size:15px}
 .tk{grid-area:tk;color:var(--mut);font-size:13px}
 @media(max-width:640px){.trow{grid-template-columns:24px 1fr auto;grid-template-areas:"n nm c" ". bar bar" ". tk tk";row-gap:6px;padding:12px 0;min-height:44px}}
+/* brojevi na satu su na telefonu bili sitni */
+@media(max-width:700px){.dial text{font-size:22px}.dial .nowtxt{font-size:25px}}
+/* mapa ostaje pri vrhu i kad pratiš više ulica */
+@media(min-width:901px){.mapwrap{align-self:start;position:sticky;top:16px}}
+/* izbor ulice: predlozi, mesto, adresa iz QR koda */
+.cta{position:relative}.cta:focus-within{box-shadow:0 0 0 1px var(--w)}.pushbox[hidden]{display:none}
+.sug{position:absolute;z-index:20;left:-1px;right:-1px;top:calc(100% + 6px);margin:0;padding:6px;list-style:none;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:#17181d;max-height:min(384px,52vh);overflow:auto;overscroll-behavior:contain}
+.sug li{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:12px;border-radius:8px;cursor:pointer}
+.sug b{font-weight:500}.sug span{flex:none;font-size:14px;color:var(--mut)}
+.sug li[aria-selected="true"]{background:rgba(255,255,255,.08)}
+@media(hover:hover) and (pointer:fine){.sug li:hover{background:rgba(255,255,255,.06)}}
+.where{margin-top:12px;padding:16px;border:1px solid rgba(120,150,255,.22);border-radius:12px;background:#14151a}
+.where p{margin:0 0 12px;color:var(--mut)}.where p b{font-weight:500;color:var(--ink)}
+.wopts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.wsel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.wask{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.wask>span{font-size:14px;color:var(--mut);margin-right:4px}
+.wnear{display:flex;gap:10px;margin:10px 0 0;font-size:14px;color:var(--mut)}.wnear .dot{flex:none;margin-top:6px}
+.guest{margin-top:12px}
+.cta,.where,.guest,#alert,.hcard{max-width:560px}
+.gact{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:16px}.gact .note{flex:1 1 220px}
+.hact{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}.scq{flex-wrap:wrap}.scq>span{flex:1 1 200px}
+.display.ul{font-size:clamp(38px,5.4vw,76px);overflow-wrap:break-word}.display.ul.dug{font-size:clamp(32px,4.2vw,58px)}
+.ulist{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px;margin-top:20px;padding:0}.ulist a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;text-decoration:none;font-size:15px}.ulist a:last-child{border-color:transparent;color:var(--mut);text-decoration:underline;text-underline-offset:3px}
+@media(hover:hover) and (pointer:fine){.ulist a:hover{background:rgba(255,255,255,.05)}}
+.toprow{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+#weekdlg{width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:20px;border:1px solid var(--line);border-radius:16px;background:#14151a;color:var(--ink);overscroll-behavior:contain}
+#weekdlg::backdrop{background:rgba(6,7,9,.78)}
+.wkh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.wkh h2{font-size:22px}
+#weekdlg canvas{display:block;width:auto;height:auto;max-width:100%;max-height:calc(100dvh - 260px);margin:16px auto;border-radius:8px;border:1px solid var(--line)}
+.wkb{display:flex;gap:8px;justify-content:center}.wkb .cp{min-height:46px;font-size:15px}
+@media(max-width:640px){.wopts .tb,.wask .tb,.scq .qrb,.hact .cp,#weekbtn{min-height:44px}}
+@media print{
+  .psq h1{font-size:58pt}.psq .ps-when{font-size:58pt;margin:10mm 0 14mm}
+  .psq-c{display:grid;grid-template-columns:92mm 1fr;gap:8mm;align-items:center;font-size:17pt;line-height:1.4}.psq-c svg{width:92mm;height:92mm}.psq-c p{margin:0 0 5mm}
+  .psq .ps-foot{margin-top:14mm}
+}
 /* kazaljka sata prolazi ispod uvećanog centra, ne preko njega */
 #bgmap{position:relative;z-index:1}
 </style>
@@ -667,9 +703,12 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
       <p class="lead">Upiši svoju ulicu i odmah vidiš da li te čeka isključenje: danas i narednih dana.<span class="lead2"> Podaci Elektrodistribucije, vodovoda i toplana, osveženi svakog sata.</span></p>
       <form id="wf" class="cta">
         <label for="wi" class="sr">Tvoja ulica</label>
-        <input id="wi" placeholder="Upiši svoju ulicu" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="search">
+        <input id="wi" placeholder="Upiši ulicu i broj" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list">
         <button class="go">Proveri ulicu</button>
+        <ul class="sug" id="sug" role="listbox" aria-label="Predlozi ulica" hidden></ul>
       </form>
+      <div id="pickbox"></div>
+      <div id="guest" aria-live="polite"></div>
       <div class="chips" id="chips"></div>
       <div id="alert" aria-live="polite"></div>
       <div class="pushbox" id="pushbox"></div>
@@ -729,7 +768,7 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
 <section class="band" id="top" hidden>
   <div class="in">
     <h2 id="topttl">Gde je najviše kvarova</h2>
-    <p class="topsub" id="topsub"></p>
+    <div class="toprow"><p class="topsub" id="topsub"></p><button type="button" class="cp" id="weekbtn">Slika za Instagram i Viber</button></div>
     <ol class="toplist" id="toplist"></ol>
   </div>
 </section>
@@ -791,6 +830,7 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
 <div class="toast" id="toast" role="status"></div>
 
 <script src="addr.js"></script>
+<script src="ulice.js"></script>
 <script src="sr.js"></script>
 <script src="bgmap.js"></script>
 <script src="qr.js"></script>

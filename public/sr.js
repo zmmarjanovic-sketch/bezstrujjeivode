@@ -36,5 +36,5 @@
   }
   const api = { acc, emptyLine, shortDay, dayWord, plus };
   if (typeof module === "object" && module.exports) module.exports = api;
-  else root.SR = api;
+  root.SR = api;
 })(typeof window !== "undefined" ? window : globalThis);

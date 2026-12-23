@@ -7,6 +7,7 @@
 //    da pretraživači vide isključenja i bez JavaScript-a (podaci sa /api/data; zakazana funkcija
 //    jednom dnevno pokreće novu objavu preko BUILD_HOOK_URL, pa spisak ostaje svež)
 // 5) ako je postavljen GOATCOUNTER, dodaje brojanje poseta (bez kolačića)
+// 6) upisuje šablon za strane ulica (lib/stranice.gen.mjs), koje pravi funkcija ulica.mjs
 // Lokalno: node scripts/build-pages.mjs        (napravi stranice)
 //          node scripts/build-pages.mjs --clean (obriše ih)
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
@@ -104,6 +105,10 @@ function withList(h, p, url) {
 
 let tpl = readFileSync(new URL("index.html", PUB), "utf8");
 if (SITE) tpl = tpl.replaceAll("__SITE_URL__", SITE);
+// dok brojanje poseta nije uključeno, odgovor u Pitanjima ne sme da tvrdi da jeste
+const FAQ_GC = "Broji se samo koliko ljudi poseti sajt i koje funkcije koriste, bez podataka o tebi.";
+if (!tpl.includes(FAQ_GC)) throw new Error("Šablon se promenio: odgovor o praćenju posetilaca");
+if (!GC) tpl = tpl.replace(FAQ_GC, "Posete ne brojimo.");
 tpl = tpl.replace("</head>", gcTag).replace("<!--MESTA-->", placesNav);
 // početna strana
 writeFileSync(new URL("index.html", PUB), withList(tpl.replace("</head>", SITE ? `<link rel="canonical" href="${SITE}/">\n</head>` : "</head>"), PAGES[0], (SITE || "") + "/"));
@@ -126,12 +131,27 @@ function page(p) {
   sw('<a class="logo" href="#"', '<a class="logo" href="/"');
   sw('href="og.jpg"', 'href="/og.jpg"');
   sw('<script src="addr.js"></script>', `<script>window.PRESET=${JSON.stringify({ c: p.c, o: p.o || null })}</script>\n<script src="/addr.js"></script>`);
+  sw('<script src="ulice.js"></script>', '<script src="/ulice.js"></script>');
   sw('<script src="sr.js"></script>', '<script src="/sr.js"></script>');
   sw('<script src="bgmap.js"></script>', '<script src="/bgmap.js"></script>');
   sw('<script src="qr.js"></script>', '<script src="/qr.js"></script>');
   sw('<script src="streetmap.js"></script>', '<script src="/streetmap.js"></script>');
   sw('<script src="app.js"></script>', '<script src="/app.js"></script>');
   return withList(h, p, url);
+}
+
+// strane ulica (/ulica/vracar/krunska/): funkcija dobija gotov šablon sa apsolutnim putanjama i spisak ulica
+{
+  let h = tpl;
+  for (const f of ["addr.js", "ulice.js", "sr.js", "bgmap.js", "qr.js", "streetmap.js", "app.js"]) {
+    const a = `<script src="${f}"></script>`; if (!h.includes(a)) throw new Error("Šablon se promenio, nema: " + a);
+    h = h.replace(a, (f === "addr.js" ? "<script>window.PRESET=__PRESET__</script>\n" : "") + `<script src="/${f}"></script>`);
+  }
+  h = h.replace('<a class="logo" href="#"', '<a class="logo" href="/"').replace('href="og.jpg"', 'href="/og.jpg"');
+  const f = new URL("data/ulice.json", PUB), ulice = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null;
+  const NSL = [["Novi Sad", "u Novom Sadu"], ["Petrovaradin", "u Petrovaradinu"], ["Sremska Kamenica", "u Sremskoj Kamenici"], ["Sremski Karlovci", "u Sremskim Karlovcima"], ["Futog", "u Futogu"], ["Veternik", "u Veterniku"], ["Kać", "u Kaću"], ["Kovilj", "u Kovilju"], ["Begeč", "u Begeču"], ["Rumenka", "u Rumenki"], ["Kisač", "u Kisaču"], ["Stepanovićevo", "u Stepanovićevu"], ["Budisava", "u Budisavi"], ["Čenej", "na Čeneju"], ["Ledinci", "u Ledincima"], ["Bukovac", "u Bukovcu"]];
+  writeFileSync(new URL("../lib/stranice.gen.mjs", import.meta.url), `// Pravi ga scripts/build-pages.mjs pri objavljivanju.\nexport const TPL = ${JSON.stringify(h)};\nexport const ULICE = ${JSON.stringify(ulice)};\nexport const LOC = ${JSON.stringify(Object.fromEntries([...BG, ...NSL]))};\n`);
+  console.log(`Šablon za strane ulica: ${ulice ? ulice.s.length + " ulica" : "bez spiska ulica"}`);
 }
 
 for (const p of PAGES) {
@@ -148,6 +168,6 @@ if (SITE) {
   const urls = ["", ...PAGES.map((p) => p.path), "status/"].map((p) => `<url><loc>${SITE}/${p}</loc><lastmod>${today}</lastmod><changefreq>hourly</changefreq></url>`);
   writeFileSync(new URL("sitemap.xml", PUB), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`);
 }
-writeFileSync(new URL("robots.txt", PUB), `User-agent: *\nAllow: /\nDisallow: /api/\n${SITE ? `Sitemap: ${SITE}/sitemap.xml\n` : ""}`);
+writeFileSync(new URL("robots.txt", PUB), `User-agent: *\nAllow: /\nDisallow: /api/\n${SITE ? `Sitemap: ${SITE}/sitemap.xml\nSitemap: ${SITE}/sitemap-ulice.xml\n` : ""}`);
 console.log(`Spisak u HTML-u: ${ITEMS.length ? ITEMS.length + " stavki, " + DAYS[0] + "–" + DAYS[3] : "bez podataka (stranice se pune u pregledaču)"}`);
 console.log(`Napravljeno ${PAGES.length} stranica mesta${SITE ? " i sitemap.xml" : ""}${GC ? ", brojanje poseta uključeno" : ""}`);

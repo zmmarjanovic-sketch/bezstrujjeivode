@@ -55,7 +55,11 @@ Parser je napravljen za trenutni izgled stranica (decembar 2026). Ako `/api/data
 ## Istorija
 
 - Zakazana funkcija svakog sata dopunjuje dnevne spiskove `h/GGGG-MM-DD` u Netlify Blobs.
-- `GET /api/history?q=ulica&days=30` vraća koliko puta se ulica pojavila (ukupno i po vrsti). Sajt to prikazuje ispod „Proveri svoju ulicu“.
+- `GET /api/history?q=ulica&days=90` vraća koliko puta je ulica ostala bez struje, vode ili grejanja. Kvar koji traje više dana broji se jednom, a dani pre 6. 12. 2026. se ne broje jer nisu potpuni (`COLLECT_FROM` u `lib/history.mjs`).
+- `GET /api/week?c=bg&o=Vračar` daje podatke za sliku nedelje (`public/slika.js`).
+- Prepoznavanje ulica je na jednom mestu, `Addr.look` u `public/addr.js`: koriste ga sajt, obaveštenja i istorija. Primeri su u `test/ulice.mjs`.
+- `netlify/functions/ulica.mjs` pravi stranu za svaku ulicu (`/ulica/vracar/krunska/`) i `sitemap-ulice.xml`. Šablon mu pri objavljivanju upisuje `scripts/build-pages.mjs` u `lib/stranice.gen.mjs`.
+- `public/data/ulice.json` je spisak ulica iz OpenStreetMap-a (Beograd po opštinama i Novi Sad). Osvežava se ručno: `node scripts/ulice-osm.mjs`.
 - Istorija počinje od dana kada je sajt pušten. Prvih 30 dana brojevi rastu postepeno.
 
 ## Ćirilica
@@ -136,5 +140,3 @@ Da dobiješ upozorenje na telefon:
 2. Na telefonu otvori `https://tvoj-sajt/status/?kljuc=TVOJ_ADMIN_KEY` i klikni „Primaj upozorenja ovde“. Na iPhone-u prvo dodaj sajt na početni ekran.
 
 Stiže jedno obaveštenje kad izvor padne i jedno kad ponovo proradi.
-
-Kad promeniš ključeve u Netlify → Keys and secrets, pokreni novi deploy (bilo koja izmena na GitHub-u), jer funkcije čitaju ključeve tek posle deploya.

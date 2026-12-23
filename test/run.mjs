@@ -96,21 +96,21 @@ assert.deepEqual(listLinks('<a href="/8-servisne-informacije/a-b">x</a><a href="
 // --- istorija ---
 const day1 = mergeDay([], kv.filter((x) => x.o === "Zvezdara"));
 assert.equal(mergeDay(day1, kv.filter((x) => x.o === "Zvezdara")).length, day1.length, "bez duplikata");
-const hist = countFor([{ date: "2026-12-02", items: [...kv, ...pl, ...e.filter((x) => x.date === "2026-12-02")] }, { date: "2026-11-20", items: [{ date: "2026-11-20", k: "e", o: "Zvezdara", t: "09:00–14:00", u: "Dolačka 5" }] }], "Dolačka, Zvezdara");
+const hist = countFor([{ date: "2026-12-02", items: [...kv, ...pl, ...e.filter((x) => x.date === "2026-12-02")] }, { date: "2026-11-20", items: [{ date: "2026-11-20", k: "e", o: "Zvezdara", t: "09:00–14:00", u: "Dolačka 5" }] }], "Dolačka, Zvezdara", { from: "2026-11-01" });
 assert.equal(hist.total, 2); assert.deepEqual(hist.byKind, { e: 1, w: 1, h: 0 }); assert.equal(hist.recent[0].date, "2026-12-02");
 assert.ok(Object.keys(byDate(e)).length >= 4);
 // --- obaveštenja ---
 const at = (iso) => new Date(iso); // UTC; Beograd je UTC+1 u decembru
-assert.deepEqual(local(at("2026-12-02T19:30:00Z")), { today: "2026-12-02", tomorrow: "2026-12-03", hour: 20 });
+assert.deepEqual(local(at("2026-12-02T19:30:00Z")), { today: "2026-12-02", tomorrow: "2026-12-03", hour: 20, min: 1230 });
 assert.equal(local(at("2026-12-02T23:30:00Z")).today, "2026-12-03", "posle ponoći po beogradskom vremenu");
-const subA = { streets: ["Vinogradarska, Sremski Karlovci", "Pionirska"], sent: [] };
+const subA = { streets: ["Vinogradarska, Sremski Karlovci", "Pionirska"] };
 const morning = pickNotifications(subA, vns, at("2026-12-02T08:00:00Z"));
 assert.equal(morning.messages.length, 1, "jutro: samo današnji kvar, sutrašnje još ne");
 assert.match(morning.messages[0].title, /Danas bez vode · do 15:00/);
-const evening = pickNotifications({ ...subA, sent: morning.sent }, vns, at("2026-12-02T18:30:00Z"));
+const evening = pickNotifications({ ...subA, log: morning.log }, vns, at("2026-12-02T18:30:00Z"));
 assert.equal(evening.messages.length, 1, "uveče: sutrašnje planirano, bez ponavljanja kvara");
 assert.match(evening.messages[0].title, /Sutra bez vode · 08:00–16:00/); assert.match(evening.messages[0].body, /Pionirska/);
-assert.equal(pickNotifications({ ...subA, sent: evening.sent }, vns, at("2026-12-02T19:30:00Z")).messages.length, 0, "ništa dvaput");
+assert.equal(pickNotifications({ ...subA, log: evening.log }, vns, at("2026-12-02T19:30:00Z")).messages.length, 0, "ništa dvaput");
 assert.equal(pickNotifications({ streets: ["Nepostojeća ulica"] }, vns, at("2026-12-02T18:30:00Z")).messages.length, 0);
 // --- prijave građana ---
 assert.equal(street("Dimitrija Tucovića 45"), "Dimitrija Tucovića");
@@ -220,7 +220,7 @@ console.log("✓ mapa zatvorenih ulica: spremljene mape se učitavaju");
     { date: "2026-11-20", items: [{ date: "2026-11-20", k: "e", o: "Zvezdara", t: "09:00–14:00", u: "Dimitrija Tucovića 10-20" }, { date: "2026-11-20", k: "e", o: "Zvezdara", t: "09:00–14:00", u: "Dimitrija Tucovića 30-40" }] },
     { date: "2026-11-25", items: [{ date: "2026-11-25", k: "w", o: "Zvezdara", t: "08:00–11:30", u: "Dimitrija Tucovića" }, { date: "2026-11-25", k: "e", o: "Zemun", t: "09:00–13:00", u: "Glavna 3" }] },
   ];
-  const r = countFor(days, "Dimitrija Tucovića");
+  const r = countFor(days, "Dimitrija Tucovića", { from: "2026-11-01" });
   assert.equal(r.total, 2, "isto isključenje na dva dela ulice se broji jednom");
   assert.deepEqual(r.hours, { e: 5, w: 3.5, h: 0 });
   assert.equal(r.days, 2);
@@ -284,21 +284,24 @@ console.log("✓ mapa zatvorenih ulica: spremljene mape se učitavaju");
   assert.equal(SR.emptyLine({ kind: "r", day: "2026-12-19", today: "2026-12-19", city: "ns", next: null }).next, "");
   console.log("✓ prazni dani: tekst i padeži (za Zvezdaru, za Vračar, Sledeće: pon 21. 12)");
 }
-// --- prijave komšija: upozorenje posle 5 ljudi za 15 minuta, "vratilo se" i koliko kvar traje
+// --- prijave komšija: upozorenje posle troje ljudi za 15 minuta, "vratilo se" i koliko kvar traje
 {
   const { crowdAlert, crowdMessage, durationSample, addSample, typical } = await import("../lib/crowd.mjs");
   const { clusterKey, summarize } = await import("../lib/reports.mjs");
   const T0 = Date.UTC(2026, 11, 20, 18, 0);
   const rep = (who, min, extra = {}) => ({ k: "e", c: "bg", o: "Zvezdara", u: "Mirijevski venac " + (10 + min), t: T0 + min * 60e3, who, ...extra });
   const key = clusterKey(rep("a", 0));
-  const four = ["a", "b", "c", "d"].map((w, i) => rep(w, i));
-  assert.equal(crowdAlert(four, key, T0 + 5 * 60e3), null, "četiri čoveka još nije dovoljno");
-  assert.equal(crowdAlert([...four, rep("a", 5)], key, T0 + 6 * 60e3), null, "isti čovek dvaput se ne broji");
-  assert.deepEqual(crowdAlert([...four, rep("e", 5)], key, T0 + 6 * 60e3), { n: 5 });
-  assert.equal(crowdAlert([...four, rep("e", 30)], key, T0 + 31 * 60e3), null, "prijave starije od 15 minuta se ne broje");
-  const m = crowdMessage({ k: "e", c: "bg", o: "Zvezdara", u: "Mirijevski venac" }, 5);
+  const four = ["a", "b", "c", "d"].map((w, i) => rep(w, i)), two = four.slice(0, 2);
+  assert.equal(crowdAlert(two, key, T0 + 5 * 60e3), null, "dvoje još nije dovoljno");
+  assert.equal(crowdAlert([...two, rep("a", 5)], key, T0 + 6 * 60e3), null, "isti čovek dvaput se ne broji");
+  assert.deepEqual(crowdAlert([...two, rep("e", 5)], key, T0 + 6 * 60e3), { n: 3 });
+  assert.equal(crowdAlert([...two, rep("e", 30)], key, T0 + 31 * 60e3), null, "prijave starije od 15 minuta se ne broje");
+  const ip = (p, i) => rep("ista-mreza", i, { p });
+  assert.equal(crowdAlert([ip("x", 0), ip("y", 1), ip("z", 2)], key, T0 + 5 * 60e3), null, "sa iste mreže najviše dvoje");
+  assert.deepEqual(crowdAlert([ip("x", 0), ip("y", 1), rep("b", 2)], key, T0 + 5 * 60e3), { n: 3 }, "dvoje sa iste mreže i treći sa druge");
+  const m = crowdMessage({ k: "e", c: "bg", o: "Zvezdara", u: "Mirijevski venac" }, 3);
   assert.equal(m.title, "Komšije javljaju: nema struje");
-  assert.match(m.body, /^5 ljudi iz ulice Mirijevski venac \(Zvezdara\)/);
+  assert.match(m.body, /^Mirijevski venac, Zvezdara: 3 prijave u poslednjih 15 minuta/);
   const withBack = [...four, rep("e", 95, { b: 1 })];
   assert.equal(durationSample(withBack, key, T0 + 95 * 60e3), 95, "od prve prijave do \"vratilo se\"");
   assert.equal(durationSample(withBack, key, T0 + 4 * 60e3), null, "kraće od 10 minuta nije pravi kvar");
@@ -308,7 +311,7 @@ console.log("✓ mapa zatvorenih ulica: spremljene mape se učitavaju");
   for (const x of [80, 120, 95]) dur = addSample(dur, { k: "e", c: "bg", o: "Zvezdara" }, x);
   assert.deepEqual(typical(dur), { "e|bg|zvezdara": { min: 95, n: 3 }, "e|bg": { min: 95, n: 3 } });
   assert.deepEqual(typical(addSample({}, { k: "w", c: "bg", o: "Vračar" }, 60)), {}, "jedan slučaj nije dovoljan za procenu");
-  console.log("✓ prijave komšija: upozorenje posle 5 ljudi, vratilo se, uobičajeno trajanje");
+  console.log("✓ prijave komšija: upozorenje posle troje ljudi, vratilo se, uobičajeno trajanje");
 }
 // --- ocena ulice
 {
@@ -335,3 +338,4 @@ console.log("✓ mapa zatvorenih ulica: spremljene mape se učitavaju");
   assert.deepEqual(t.ns.map((x) => x.o), ["Novi Sad"]);
   console.log("✓ gde najčešće puca: samo kvarovi, bez duplikata, bez nepoznate opštine");
 }
+await import("./ulice.mjs");
