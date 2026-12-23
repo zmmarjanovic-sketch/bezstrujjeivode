@@ -334,7 +334,8 @@ button,summary,.chip{-webkit-user-select:none;user-select:none;-webkit-touch-cal
 /* ravne površine, oznaka SADA na telefonu ostaje na ekranu */
 @media(max-width:700px){.dial{width:min(600px,82%)}}
 /* ravna mapa bez "holograma", prazni dani, rezultati po ulici, meni ⋯ */
-.mapwrap{--D:min(560px,66vh,calc((100vw - 260px)/2))}
+.mapwrap{--D:min(560px,66vh)}
+@media(min-width:901px){.mapwrap{--D:min(560px,66vh,calc((100vw - 260px)/2))}}
 .orbit{inset:0 0 auto 0;height:var(--D)}
 .stage{height:var(--D);perspective:none}
 .dial{width:var(--D)}
@@ -456,23 +457,21 @@ button,summary,.chip{-webkit-user-select:none;user-select:none;-webkit-touch-cal
 #bgo .rv{fill:none;stroke:#1f3546;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #bgo .rv.dunav{stroke-width:3.2}
 #bgo .rv.sava{stroke-width:2.4}
-#bgo .on{font:500 9.5px Geist,sans-serif;fill:#7d8089;stroke:#0c0d10;stroke-width:2.6px}
+#bgo .on{font:500 11px Geist,sans-serif;fill:#7d8089;stroke:#0c0d10;stroke-width:2.6px}
+#bgo .cl{fill:none;stroke:rgba(236,235,231,.42);stroke-width:.8;stroke-linejoin:round;pointer-events:none}
+#bgo .cd{fill:rgba(236,235,231,.6);pointer-events:none}
+#bgo .cn{font:500 12px Geist,sans-serif;fill:#8a8d95;cursor:pointer}
+#bgo .cn.hit{fill:var(--ink)}
 #bgo .on.hit{fill:var(--ink)}
-#bgo .on.s{font-size:9px;font-weight:500}
+#bgo .on.s{font-size:11px;font-weight:600;fill:var(--ink)}
 #bgo .bub{stroke:#0c0d10;stroke-width:1.4}
-#bgo .izone{fill:none;stroke:rgba(255,255,255,.16);stroke-width:.7}
-#bgo .iframe{fill:#0f1014;stroke:rgba(255,255,255,.14);stroke-width:.7}
-#bgo .ittl{font:500 9px Geist,sans-serif;fill:var(--mut)}
-#bgo .in{font-family:Geist,sans-serif;font-weight:500;fill:#8a8d95;paint-order:stroke;stroke:#0c0d10;stroke-width:1.6px;pointer-events:none}
-#bgo .in.hit{fill:var(--ink)}
-#bgo .in.s{font-weight:600}
 .dial .nowg{transform-origin:300px 300px}
 @media(max-width:640px){.mapwrap #bgmap{height:calc(var(--D)*.84)}
-  #bgo .on{font-size:15px;stroke-width:3.4px}
-  #bgo .on.s{font-size:14px}
+  #bgo .on{font-size:13.5px;stroke-width:3.2px}
+  #bgo .on.s{font-size:13.5px}
   #bgo .on:not(.hit){display:none}
-  /* na telefonu nema mesta za uvećan centar: kazaljka sata uveče prelazi preko njega */
-  #bgo .inset,#bgo .izone{display:none}
+  /* na telefonu nema mesta za natpise pored mape: opština se otvara dodirom na broj */
+  #bgo .calls{display:none}
   #bgo .bub{r:9px}
   #bgo .bubn{font-size:12px}}
 @media(prefers-reduced-motion:no-preference){.enter #bgo .fills .op{animation:opin .6s var(--ease) both;animation-delay:var(--d)}
@@ -480,8 +479,7 @@ button,summary,.chip{-webkit-user-select:none;user-select:none;-webkit-touch-cal
   @keyframes opin{from{opacity:0;transform:scale(.92)}}
   .enter #bgo .rv{stroke-dasharray:1 1;animation:draw 1.3s var(--ease) .3s both}
   @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-  .enter #bgo .lbls,.enter #bgo .izone{animation:fade .5s ease .7s both}
-  .enter #bgo .inset{animation:rise .6s var(--ease) .9s both}
+  .enter #bgo .lbls,.enter #bgo .calls{animation:fade .5s ease .7s both}
   @keyframes fade{from{opacity:0}}
   @keyframes rise{from{opacity:0;transform:translate(-6px,6px)}}
   .enter #map .spot{animation:fade .5s ease both;animation-delay:calc(var(--d) + .3s)}
@@ -587,7 +585,6 @@ button,summary,.chip{-webkit-user-select:none;user-select:none;-webkit-touch-cal
   .psq-c p{margin:0 0 5mm}
   .psq .ps-foot{margin-top:14mm}
 }
-/* kazaljka sata prolazi ispod uvećanog centra, ne preko njega */
 #bgmap{position:relative;z-index:1}
 /* zaglavlje: pismo i vreme osvežavanja kao običan tekst */
 .pill{font-size:14px;color:var(--mut)}
@@ -739,8 +736,12 @@ html.cyr .rw[open]>summary .mutl::after{content:"Сакриј"}
 /* mapa kao veza, ne kao još jedno dugme u okviru */
 .acts .mp{border-color:transparent;background:none;padding:0 4px;color:#b9b0e3}
 @media(max-width:380px){
-  .navr{gap:10px}.pill,.pill.scr{font-size:13px}#upd{display:none}
-  .kb{font-size:13px;gap:4px}.kb::before{display:none}.kb{color:var(--k)}
+  .navr{gap:10px}.pill,.pill.scr{font-size:13px}
+  .kb{font-size:13px;gap:5px}
+}
+@media(max-width:350px){
+  #upd{display:none}
+  .kb::before{display:none}.kb{color:var(--k)}
 }
 .pill{white-space:nowrap}
 </style>
@@ -795,7 +796,7 @@ html.cyr .rw[open]>summary .mutl::after{content:"Сакриј"}
       <svg id="bgmap" viewBox="-6 -6 348 452" role="img" aria-label="Mapa Beograda po opštinama: obojene su opštine sa najavljenim isključenjima"><g id="bgo"></g></svg>
       </div>
       <div class="seg mview" id="mview" role="group" aria-label="Prikaz mape"><button type="button" data-v="bg">Beograd po opštinama</button><button type="button" data-v="rs">Srbija</button></div>
-      <div class="legend"><span><i style="background:var(--e)"></i>Struja</span><span><i style="background:var(--w)"></i>Voda</span><span><i style="background:var(--h)"></i>Grejanje</span><span><i style="background:#9a8fd1"></i>Radovi na putu</span><span>Krug: današnja 24 sata. Prsten koji se širi: isključenje u toku</span></div>
+      <div class="legend"><span><i style="background:var(--e)"></i>Struja</span><span><i style="background:var(--w)"></i>Voda</span><span><i style="background:var(--h)"></i>Grejanje</span><span><i style="background:#9a8fd1"></i>Radovi na putu</span><span>Broj: koliko najava ima opština. Krug: današnja 24 sata. Prsten koji se širi: isključenje u toku</span></div>
     </div>
   </section>
 </div>
