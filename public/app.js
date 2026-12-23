@@ -366,7 +366,7 @@ const qrBtn=(w,i)=>i>=0&&Addr.splitWatch(w).place?`<button type="button" class="
 function histCard(w,i){const h=HIST[w];if(!h)return"";const k=h.byKind||{},H=h.hours||{};
   const sc=h.score||streetScore(h);const tot=(k.e||0)+(k.w||0)+(k.h||0);
   const per=h.since&&h.since>addDays(-89)?`od ${ddmm(h.since)}`:"poslednjih 90 dana";const lng=Math.max(0,...(h.recent||[]).map(x=>x.days||0));
-  if(!tot)return `<p class="scq"><b class="gr g5">5</b><span>Ocena ulice: <strong>odličan</strong> · ${esc(per)} bez ijednog isključenja</span>${qrBtn(w,i)}</p>`;
+  if(!tot)return `<p class="scq"><b class="gr g5">5</b><span>Ocena ulice: <strong>odličan</strong> · ${esc(per)} nema objavljenih isključenja</span>${qrBtn(w,i)}</p>`;
   const hrs=Math.round(((H.e||0)+(H.w||0)+(H.h||0)));
   const why=[h.faults?pl(h.faults,"kvar","kvara","kvarova"):"",h.planned?pl(h.planned,"planirano isključenje","planirana isključenja","planiranih isključenja"):"",lng>1?(h.faults===1?"trajao je ":"najduži je trajao ")+pl(lng,"dan","dana","dana"):"",hrs?"planirano ukupno oko "+pl(hrs,"sat","sata","sati"):""].filter(Boolean).join(", ");
   const cell=(x,lbl)=>`<div><b>${k[x]||0}<em>×</em></b><span>bez ${lbl}</span><small>${H[x]?"ukupno "+fmtH(H[x]):k[x]?"trajanje nepoznato":"nijednom"}</small></div>`;
@@ -460,6 +460,9 @@ function drawDial(){
   else if(MQ7.matches){const[mx,my]=pt(nm,314);h+=`<text class="nowtxt" x="${Math.min(Math.max(+mx,34),566)}" y="${my}">${tm}</text>`}
   else h+=`<text class="nowlbl" x="${tx}" y="${+ty-9}">sada</text><text class="nowtxt" x="${tx}" y="${+ty+8}">${tm}</text>`;
   el.innerHTML=h;
+  // na užem ekranu natpis desno od kruga ne sme da izađe van ivice
+  const nt=el.querySelector(".nowtxt"),over=nt?nt.getBoundingClientRect().right-document.documentElement.clientWidth+8:0;
+  if(over>0&&!MQ7.matches){const k=600/el.getBoundingClientRect().width;el.querySelectorAll(".nowtxt,.nowlbl").forEach(t=>t.setAttribute("x",(+t.getAttribute("x")-over*k).toFixed(1)))}
 }
 setInterval(drawDial,60000);
 const all=()=>{days();kinds();list();watchUI();drawMap();drawDial();facts();if(typeof renderReports==="function")renderReports();if(typeof renderTop==="function")renderTop()};

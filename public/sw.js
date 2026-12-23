@@ -1,5 +1,5 @@
 // Service worker: rad bez interneta (poslednji poznati podaci) i obaveštenja.
-const VERSION = "bsv-20";
+const VERSION = "bsv-21";
 const SHELL = ["/", "/index.html", "/app.js", "/streetmap.js", "/addr.js", "/ulice.js", "/sr.js", "/bgmap.js", "/qr.js", "/manifest.webmanifest", "/icons/icon-192.png", "/data/snapshot.json"];
 
 self.addEventListener("install", (e) => {
