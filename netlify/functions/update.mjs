@@ -1,11 +1,12 @@
 // Zakazana funkcija: na svakih sat vremena preuzima isključenja i čuva ih u Netlify Blobs.
 import { getStore } from "@netlify/blobs";
-import { scrapeAll } from "../../lib/scrape.mjs";
-import { mergeDay, byDate } from "../../lib/history.mjs";
+import { scrapeAll, cityPast, keepFailed } from "../../lib/scrape.mjs";
+import { mergeDay, byDate, COLLECT_FROM } from "../../lib/history.mjs";
 import { sendAll, sendAdmin } from "../../lib/send-push.mjs";
-import { updateHealth } from "../../lib/health.mjs";
+import { updateHealth, downPlaces } from "../../lib/health.mjs";
 
 export default async () => {
+  const t0 = Date.now();
   const store = getStore("iskljucenja");
   const geoCache = (await store.get("geo-cache", { type: "json" })) || {};
   const data = await scrapeAll({ geoCache });
@@ -14,6 +15,7 @@ export default async () => {
   try {
     const { health, alerts } = updateHealth(await store.get("health", { type: "json" }), data.sources);
     await store.setJSON("health", health);
+    data.down = downPlaces(health);
     if (alerts.length) console.log("Upozorenja o izvorima:", alerts.map((a) => a.title), await sendAdmin(getStore("push"), alerts));
   } catch (e) { console.error("Nadzor izvora:", e.message); }
   // ne briši dobre podatke ako su svi izvori pali
@@ -21,6 +23,8 @@ export default async () => {
     console.error("Nijedan izvor nije odgovorio:", data.errors);
     return;
   }
+  const kept = keepFailed(data, await store.get("latest", { type: "json" }));
+  if (kept) console.log("Zadržano od izvora koji nisu odgovorili:", kept);
   await store.setJSON("latest", data);
   // istorija: dopuni dnevne spiskove (h/2026-12-02 …)
   for (const [date, items] of Object.entries(byDate(data.items))) {
@@ -34,6 +38,15 @@ export default async () => {
   }
   // obaveštenja na telefon
   try { console.log("Obaveštenja:", await sendAll(getStore("push"), data.items)); } catch (e) { console.error("Obaveštenja nisu poslata:", e.message); }
+  // novi gradovi: jednom dopuni istoriju starim objavama (zakazana funkcija ima 30 s, pa samo kad ima vremena)
+  try {
+    if (Date.now() - t0 < 14000 && !(await store.get("istorija-gradovi", { type: "json" }))) {
+      const past = byDate(await cityPast(COLLECT_FROM));
+      for (const [date, items] of Object.entries(past)) await store.setJSON("h/" + date, mergeDay((await store.get("h/" + date, { type: "json" })) || [], items));
+      await store.setJSON("istorija-gradovi", { at: new Date().toISOString() });
+      console.log("Istorija gradova dopunjena:", Object.keys(past).length, "dana");
+    }
+  } catch (e) { console.error("Istorija gradova:", e.message); }
   console.log(`Sačuvano ${data.count} isključenja`, data.errors.length ? data.errors : "");
 };
 

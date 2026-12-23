@@ -187,6 +187,7 @@
     return out.join(",");
   }
 
+  const WHOLE = /^(?:ceo grad|celo naselje|cela opština)(?!\p{L})/iu;
   const TOK = new WeakMap();
   function info(x) {
     let v = TOK.get(x); if (v && v.u === x.u) return v;
@@ -200,6 +201,10 @@
   function look(x, w) {
     const { street, num, place } = splitWatch(w), q = query(street), no = { hit: false, street: false, num: null, name: "", nums: "" };
     if (!q.length || !placeOk(x, place)) return no;
+    // "Lazarevac" bez ulice je opština, a ne istoimeno selo kod Kruševca
+    if (!place && !num && cityOf(street) && !placeOk(x, street)) return no;
+    // celo mesto bez vode ili struje: tiče se svake ulice u njemu (gas nemaju svi, pa tu ne)
+    if (place && x.k !== "g" && WHOLE.test(x.u) && low(x.o || "") === low(place)) return { hit: true, street: true, num: null, name: x.u, nums: "" };
     const v = info(x), rows = [];
     if (v.g) for (const g of v.g) for (const s of g.streets) if (find(tokens(s.name), q).length) for (const p of s.parts) rows.push({ name: s.name, nums: p.nums });
     if (!rows.length) for (const h of find(v.T, q)) {

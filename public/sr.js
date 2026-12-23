@@ -25,16 +25,39 @@
     if (iso === plus(today, 1)) return "Sutra";
     return `U ${WD_ACC[dt(iso).getUTCDay()]} ${dm(iso)}.`;
   }
-  const KIND = { e: "planiranih isključenja struje", w: "najavljenih isključenja vode", h: "najavljenih prekida grejanja", r: "radova na putu" };
+  // koju uslugu gde pratimo; van ovoga ne pišemo "nema isključenja", jer to ne znamo
+  // (isti spisak kao CITY_SOURCES u lib/gradovi.mjs, test proverava da se slažu)
+  const COVER = {
+    w: { bg: "sve", ns: "sve", rs: ["Bor", "Čačak", "Inđija", "Jagodina", "Kikinda", "Kragujevac", "Kruševac", "Leskovac", "Niš", "Pančevo", "Požarevac", "Sombor", "Sremska Mitrovica", "Subotica", "Užice", "Valjevo", "Vranje", "Zrenjanin"] },
+    h: { bg: "sve", ns: "sve", rs: ["Bor", "Kruševac", "Niš", "Pančevo"] },
+  };
+  const OWN = ["Lazarevac", "Mladenovac", "Obrenovac"]; // svoj vodovod i svoja toplana, ne gradski
+  let DOWN = []; // [["w", "Kragujevac"]]: služba postoji, ali njen sajt sada ne odgovara
+  const setDown = (a) => { DOWN = Array.isArray(a) ? a : []; };
+  const isDown = (kind, o) => DOWN.some((d) => d[0] === kind && d[1] === o);
+  function covers(kind, city, o) {
+    if (o && isDown(kind, o)) return false;
+    if (kind === "r") return city !== "rs";
+    if (!COVER[kind] || !o) return true;
+    const a = COVER[kind][city]; return a === "sve" ? !OWN.includes(o) : !a || a.includes(o);
+  }
+  // "Vodu i grejanje za Loznicu još ne pratimo."
+  function gapLine(city, o, only) {
+    const out = ["w", "h"].filter((x) => (!only || x === only) && !covers(x, city, o)), N = { w: "vodu", h: "grejanje" }, up = (t) => t[0].toUpperCase() + t.slice(1);
+    const no = out.filter((x) => !isDown(x, o)), dn = out.filter((x) => isDown(x, o));
+    return [...dn.map((x) => `${up(N[x])} za ${acc(o)} sada ne možemo da proverimo, jer sajt ${x === "w" ? "vodovoda" : "toplane"} ne odgovara.`),
+      no.length ? `${up(no.map((x) => N[x]).join(" i "))} za ${acc(o)} još ne pratimo.` : ""].filter(Boolean).join(" ");
+  }
+  const KIND = { e: "planiranih isključenja struje", w: "najavljenih isključenja vode", h: "najavljenih prekida grejanja", g: "najavljenih prekida gasa", r: "radova na putu" };
   const CITY = { bg: "u Beogradu", ns: "u Novom Sadu", rs: "u ostatku Srbije" };
   // {kind, day, today, city, o, next:{date,o,t}|null} → {text, next}
   function emptyLine(p) {
-    const where = p.o ? "za " + acc(p.o) : CITY[p.city] || "";
+    const where = p.o ? "za " + acc(p.o) : p.city === "rs" && COVER[p.kind] ? "u gradovima koje pratimo" : CITY[p.city] || "";
     const text = `${dayWord(p.day, p.today)} nema ${KIND[p.kind]}${where ? " " + where : ""}.`;
     const next = p.next ? `Sledeće: ${shortDay(p.next.date)}${p.next.o ? ", " + p.next.o : ""}${p.next.t ? " " + p.next.t : ""}` : "";
     return { text, next };
   }
-  const api = { acc, emptyLine, shortDay, dayWord, plus };
+  const api = { acc, emptyLine, shortDay, dayWord, plus, covers, gapLine, setDown, COVER };
   if (typeof module === "object" && module.exports) module.exports = api;
   root.SR = api;
 })(typeof window !== "undefined" ? window : globalThis);

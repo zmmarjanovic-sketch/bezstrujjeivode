@@ -32,7 +32,7 @@
    PICTURE: velika tamna silueta Srbije sa tačkama koje svetle po broju najava
    COLOUR and TYPE: skoro crna, staklene kartice; žuta struja, plava voda, roze grejanje; Geist
    LAYOUT: tekst i provera adrese levo, mapa desno; lepljiva traka filtera; spisak po opštinama */
-:root{color-scheme:dark;--bg:#0c0d10;--ink:#ecebe7;--mut:#a3a3a6;--dim:#8c8c90;--glass:rgba(255,255,255,.045);--line:rgba(255,255,255,.09);--e:#e8b931;--w:#4fa3d1;--h:#d9725e;--ok:#6cbf84}
+:root{color-scheme:dark;--bg:#0c0d10;--ink:#ecebe7;--mut:#a3a3a6;--dim:#8c8c90;--glass:rgba(255,255,255,.045);--line:rgba(255,255,255,.09);--e:#e8b931;--w:#4fa3d1;--h:#d9725e;--g:#5fb8a0;--ok:#6cbf84}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,Inter,system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}
@@ -97,7 +97,7 @@ button:focus-visible,input:focus-visible,a:focus-visible,.spot:focus-visible{out
 .kb b{font-weight:400;font-size:22px}
 .kb[aria-pressed=true]{border-color:currentColor}
 .kb.r{color:#9a8fd1}.dot.r{background:#9a8fd1}.nn{margin:4px 0 0;color:var(--mut);font-size:14px}
-.kb.e{color:var(--e)}.kb.w{color:var(--w)}.kb.h{color:var(--h)}
+.kb.g{color:var(--g)}.kb.e{color:var(--e)}.kb.w{color:var(--w)}.kb.h{color:var(--h)}
 .kb b{color:var(--ink)}
 .tool .srch{flex:1 1 220px}
 .band{padding:36px 0}
@@ -133,7 +133,7 @@ mark.me{background:rgba(79,163,209,.16);color:var(--ink);border-radius:4px;paddi
 @media(max-width:600px){.row{grid-template-columns:auto minmax(0,1fr);row-gap:8px}.row .tm{grid-column:2;display:flex;gap:10px;align-items:baseline;text-align:left}.row .tm .st{margin:0}.acts{grid-column:2;justify-content:flex-start;flex-wrap:wrap}}
 .row.mine{border-color:var(--h);box-shadow:0 0 0 1px var(--h) inset}
 .dot{width:10px;height:10px;border-radius:50%;align-self:start;margin-top:7px}
-.dot.e{background:var(--e)}.dot.w{background:var(--w)}.dot.h{background:var(--h)}
+.dot.g{background:var(--g)}.dot.no{background:none;border:1.5px solid var(--dim)}.dot.e{background:var(--e)}.dot.w{background:var(--w)}.dot.h{background:var(--h)}
 .row p{margin:0}.row .u{font-weight:500}.row .s{color:var(--mut);font-size:14px}
 .tm{font-size:15px;font-weight:500;white-space:nowrap;text-align:right}
 .st{display:block;font-size:12px;font-weight:500;margin-top:2px}
@@ -448,6 +448,7 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
 .tag.t-e{color:var(--e);border-color:rgba(232,185,49,.4)}
 .tag.t-w{color:var(--w);border-color:rgba(79,163,209,.4)}
 .tag.t-h{color:var(--h);border-color:rgba(217,114,94,.4)}
+.tag.t-g{color:var(--g);border-color:rgba(95,184,160,.45)}
 .tag.t-r{color:#9a8fd1;border-color:rgba(154,143,209,.45)}
 .tag.lk{color:var(--mut);border-style:dashed}
 .row.lokal .u{color:var(--mut);font-weight:400}
@@ -460,7 +461,6 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
 .mm[open]>summary{background:rgba(255,255,255,.06);color:var(--ink)}
 .mm .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:grid;gap:2px;padding:6px;min-width:220px;background:#17181d;border:1px solid rgba(255,255,255,.12);border-radius:12px;box-shadow:0 12px 30px -12px rgba(0,0,0,.7)}
 .mm .menu .cp{text-align:left;border:0;color:var(--ink);width:100%}
-@media(max-width:600px){.mm .menu{left:0;right:auto}}
 
 .wgrp{margin-top:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
 .wgrp.bad{border-color:rgba(217,114,94,.35);background:rgba(217,114,94,.07)}
@@ -490,7 +490,7 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
 @media(max-width:640px){
   .mapwrap{--D:min(340px,88vw)}
   .kinds{display:flex;flex-wrap:nowrap;gap:6px;width:100%}
-  .kb{flex:1 1 0;min-width:0;min-height:38px;padding:0 4px;font-size:12px;gap:4px}.kb b{font-size:15px}
+  .kb{flex:1 1 0;min-width:0;min-height:44px;padding:0 4px;font-size:12px;gap:4px}.kb b{font-size:15px}
   .topnav{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:8px}
   .navr{flex-wrap:nowrap;gap:6px}
   .navr .pill{font-size:12px;padding:4px 9px;white-space:nowrap}
@@ -527,7 +527,20 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
 .none{border:1px solid var(--line);border-radius:12px;padding:2px 14px;gap:0}
 .none .nl{border:0;border-radius:0;padding:12px 0;border-top:1px solid var(--line)}
 .none .nl:first-child{border-top:0}
-.kb.zero{opacity:.5}.kb.zero[aria-pressed=true]{opacity:1}
+.kb.zero:not([aria-pressed=true]),.kb.zero:not([aria-pressed=true]) b{color:var(--dim)}
+/* upozorenja na vreme */
+.wxl:empty{display:none}.wxl{margin-bottom:16px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);overflow:hidden}
+#wxtop{margin:14px 0 0}
+.wx{--l:#e3c65a}.wx+.wx{border-top:1px solid var(--line)}
+.wx.l3{--l:#e59a4c;background:rgba(229,154,76,.12)}.wx.l4{--l:#ee7a6f;background:rgba(226,87,76,.16)}
+.wx summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 16px;min-height:44px}
+.wx summary::-webkit-details-marker{display:none}.wx summary>svg{color:var(--l)}
+.wx summary:focus-visible{outline:2px solid var(--w);outline-offset:-2px;border-radius:12px}
+.wxt b{display:block;font-weight:500;font-size:15px}.wxt small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.wx[open] .mutl{visibility:hidden}
+.wxb{padding:0 16px 14px 48px;font-size:14px;color:var(--mut);max-width:78ch}.wxb p{margin:0 0 8px}.wxb p:last-child{margin:0}.wxb .wxs{font-size:13px;color:var(--dim)}.wxs a{color:var(--mut)}
+@media(max-width:600px){.wxr{display:none}.wx summary{padding:10px 14px;gap:4px 10px}.wxb{padding:0 14px 14px 44px}}
+.wgap{margin:8px 0 0;font-size:13px;color:var(--dim)}
 .wq{margin:10px 2px 0;font-size:14px;color:var(--mut)}.wq b{font-weight:500;color:var(--ink)}
 .pinfo{margin-top:10px;font-size:13px;color:var(--mut)}
 .pinfo summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px}
@@ -709,6 +722,7 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
       </form>
       <div id="pickbox"></div>
       <div id="guest" aria-live="polite"></div>
+      <div id="wxtop" class="wxl" aria-live="polite"></div>
       <div class="chips" id="chips"></div>
       <div id="alert" aria-live="polite"></div>
       <div class="pushbox" id="pushbox"></div>
@@ -758,6 +772,7 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
       <h2 id="ttl">Danas u Beogradu</h2>
       <input class="srch" id="q" type="search" placeholder="Pretraži opštinu, naselje ili ulicu" aria-label="Pretraga" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
     </div>
+    <div id="wx" class="wxl"></div>
     <div id="reports" class="reports"></div>
     <div id="list"></div>
   </div>
@@ -799,8 +814,9 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
   <div class="in faq" id="pitanja">
     <h2>Česta pitanja</h2>
     <div class="faqlist">
-      <details><summary>Odakle su podaci?</summary><p>Sa zvaničnih sajtova Elektrodistribucije Srbije (svih 5 regiona), vodovoda u Beogradu, Novom Sadu i Subotici, i toplana u Beogradu, Novom Sadu i Nišu. Uz svaku najavu je link na izvor.</p></details>
-      <details><summary>Koliko često se osvežava?</summary><p>Svakog sata. Elektrodistribucija objavljuje isključenja 4 dana unapred, a BVK kvarove tokom dana.</p></details>
+      <details><summary>Odakle su podaci?</summary><p>Sa zvaničnih sajtova Elektrodistribucije Srbije (svih 5 regiona), 20 vodovoda, 6 toplana i Srbijagasa. Gradovi su nabrojani <a href="#izvori">u spisku izvora</a>, a uz svaku najavu je link na objavu.</p></details>
+      <details><summary>Koliko često se osvežava?</summary><p>Svakog sata. Elektrodistribucija objavljuje isključenja 4 dana unapred, a vodovodi i toplane kvarove tokom dana. Upozorenja na vreme osvežavamo svakih 5 minuta.</p></details>
+      <details><summary>Zašto za moj grad piše da vodu ili grejanje ne pratite?</summary><p>Za taj grad još nismo našli sajt na kom vodovod ili toplana redovno objavljuje kvarove. Struju pratimo u celoj Srbiji.</p></details>
       <details><summary>Šta ako neki izvor ne radi?</summary><p>Sajt svakog sata proverava da li je svaki izvor odgovorio i da li je doneo podatke. Trenutno stanje je na stranici <a href="/status/">Stanje izvora</a>.</p></details>
       <details><summary>Da li pratite posetioce?</summary><p>Ne koristimo kolačiće i ne čuvamo tvoje podatke. Broji se samo koliko ljudi poseti sajt i koje funkcije koriste, bez podataka o tebi. Ulice koje pratiš čuvaju se u tvom pregledaču. Ako uključiš obaveštenja, čuvaju se i na serveru, samo da bi obaveštenja stigla.</p></details>
       <details><summary>Da li je ovo zvanični servis?</summary><p>Nije. Ovo je nezavisan projekat koji objave službi skuplja na jedno mesto. Za hitne slučajeve zovi službu direktno.</p></details>
@@ -812,13 +828,15 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
 
 <section class="band">
   <div class="in">
-    <h2>Odakle dolaze podaci</h2>
+    <h2 id="izvori">Odakle dolaze podaci</h2>
     <p class="mut" style="max-width:60ch;margin-top:10px">Svaka služba objavljuje na svoj način. Sajt ih svakog sata prikuplja i svodi na isti oblik: grad, opština, ulica, vreme.</p>
     <dl class="srcs">
       <div><dt><i style="background:var(--e)"></i>Struja</dt><dd>Elektrodistribucija Srbije, svih 5 regiona, 4 dana unapred</dd><dd><a href="https://elektrodistribucija.rs">elektrodistribucija.rs</a></dd></div>
-      <div><dt><i style="background:var(--w)"></i>Voda</dt><dd>Beograd: JKP Beogradski vodovod i kanalizacija, planirani radovi i kvarovi. Novi Sad i Subotica: JKP Vodovod i kanalizacija</dd><dd><a href="https://www.bvk.rs">bvk.rs</a></dd></div>
-      <div><dt><i style="background:var(--h)"></i>Grejanje</dt><dd>JKP Beogradske elektrane, JKP Novosadska toplana, JKP Gradska toplana Niš</dd><dd><a href="/status/">stanje izvora</a></dd></div>
+      <div><dt><i style="background:var(--w)"></i>Voda</dt><dd>Vodovodi u 20 gradova: Beograd, Novi Sad, Bor, Čačak, Inđija, Jagodina, Kikinda, Kragujevac, Kruševac, Leskovac, Niš, Pančevo, Požarevac, Sombor, Sremska Mitrovica, Subotica, Užice, Valjevo, Vranje i Zrenjanin</dd><dd><a href="/status/">stanje izvora</a></dd></div>
+      <div><dt><i style="background:var(--h)"></i>Grejanje</dt><dd>Toplane u 6 gradova: Beograd, Novi Sad, Niš, Kruševac, Pančevo i Bor</dd><dd><a href="/status/">stanje izvora</a></dd></div>
+      <div><dt><i style="background:var(--g)"></i>Gas</dt><dd>Srbijagas, radovi i prekidi isporuke</dd><dd><a href="https://www.srbijagas.com">srbijagas.com</a></dd></div>
       <div><dt><i style="background:#9a8fd1"></i>Radovi na putu</dt><dd>Grad Beograd, servisne informacije o saobraćaju. JGSP Novi Sad, izmene po rešenju Gradske uprave</dd><dd><a href="https://www.beograd.rs">beograd.rs</a></dd></div>
+      <div><dt><i style="background:#e3c65a"></i>Vreme</dt><dd>Upozorenja Republičkog hidrometeorološkog zavoda (RHMZ), preko Meteoalarma. Do nas mogu da stignu kasnije, pa najnovije stanje proveri na njihovom sajtu</dd><dd><a href="https://www.meteoalarm.org">www.meteoalarm.org</a></dd></div>
     </dl>
   </div>
   </div>
@@ -832,6 +850,7 @@ button,summary,.kb,.chip{-webkit-user-select:none;user-select:none;-webkit-touch
 <script src="addr.js"></script>
 <script src="ulice.js"></script>
 <script src="sr.js"></script>
+<script src="vreme.js"></script>
 <script src="bgmap.js"></script>
 <script src="qr.js"></script>
 <script src="streetmap.js"></script>

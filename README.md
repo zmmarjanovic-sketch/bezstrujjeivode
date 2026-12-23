@@ -1,6 +1,6 @@
 # Bez struje i vode?
 
-Planirana isključenja struje (cela Srbija) i vode (Beograd) na jednom mestu.
+Isključenja struje (cela Srbija), vode (20 gradova), grejanja (6 gradova) i gasa, radovi na putu i upozorenja na vreme na jednom mestu.
 
 ## Kako radi
 
@@ -10,6 +10,9 @@ Planirana isključenja struje (cela Srbija) i vode (Beograd) na jednom mestu.
   - **Beogradske elektrane** (grejanje, Beograd): dnevni izveštaj o prekidima.
   - **ViK Novi Sad** (voda) i **Novosadska toplana** (grejanje): WordPress API (`/wp-json/wp/v2/posts`).
   - **ViK Subotica** (voda) i **Gradska toplana Niš** (grejanje): lista obaveštenja + tekst svakog članka (`parseProse`).
+  - **Ostali gradovi** su u `lib/gradovi.mjs`: 17 vodovoda, 3 toplane i Srbijagas. Novi grad se dodaje u `CITY_SOURCES` i u `COVER` u `public/sr.js` (test proverava da se slažu), a primer prave objave ide u `test/fixtures/gradovi/`.
+  - Kad izvor ne odgovori, njegove prošle najave ostaju dok važe (`keepFailed`), a kad ne radi 3 sata, sajt za taj grad piše da ne može da proveri (`down` u `/api/data`).
+- `netlify/functions/vreme.mjs` (`/api/vreme`) daje upozorenja RHMZ-a preko Meteoalarma, sa kešom od 4 minuta. Uslovi: navesti RHMZ i vreme izdavanja, link na www.meteoalarm.org, napomena o kašnjenju, najviše 10 minuta kašnjenja.
 - `netlify/functions/update.mjs` se pokreće **svakog sata** (Netlify Scheduled Function) i čuva rezultat u Netlify Blobs.
 - `netlify/functions/data.mjs` vraća podatke na `/api/data`.
 - `public/` je sajt. Podatke čita sa `/api/data`, a ako taj adresa ne radi, koristi `public/data/snapshot.json`.
@@ -42,7 +45,8 @@ Parser je napravljen za trenutni izgled stranica (decembar 2026). Ako `/api/data
 ## Sledeće
 
 - Telegram bot za obaveštenja (pretplata na ulicu)
-- Vodovodi i toplane u ostalim gradovima
+- Kvalitet vazduha (SEPA)
+- Šabac, Kraljevo i Smederevo: njihovi vodovodi sada ne objavljuju kvarove na sajtu
 - Stranice po opštini radi pretrage na Guglu
 
 ## Prijave građana („Nemam ni ja“)

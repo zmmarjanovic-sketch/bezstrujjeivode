@@ -65,13 +65,13 @@ const DAYS = [0, 1, 2, 3].map((n) => SR.plus(TODAY, n));
 async function loadData() {
   const url = process.env.DATA_URL || (SITE ? SITE + "/api/data" : "");
   if (url) {
-    try { const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { "user-agent": "BezStrujeIVode-build/1.0" } }); if (r.ok) { const d = await r.json(); if (d?.items?.length) return d.items; } }
+    try { const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { "user-agent": "BezStrujeIVode-build/1.0" } }); if (r.ok) { const d = await r.json(); if (d?.items?.length) { SR.setDown(d.down); return d.items; } } }
     catch (e) { console.log("Spisak za stranice: /api/data nije dostupan (" + e.message + ")"); }
   }
   return [];
 }
 const ITEMS = (await loadData()).filter((x) => x.date && (x.to || x.date) >= TODAY);
-const KN = { e: "Struja", w: "Voda", h: "Grejanje", r: "Radovi" };
+const KN = { e: "Struja", w: "Voda", h: "Grejanje", g: "Gas", r: "Radovi" };
 const onDay = (x, d) => (x.to ? x.date <= d && d <= x.to : x.date === d);
 const ddmm = (iso) => `${+iso.slice(8, 10)}. ${+iso.slice(5, 7)}.`;
 const WD = ["nedelja", "ponedeljak", "utorak", "sreda", "četvrtak", "petak", "subota"];
@@ -85,7 +85,7 @@ function prerender(p) {
     const v = mine.filter((x) => onDay(x, d)).slice(0, 40);
     html += `<section class="pre"><h3 class="preh">${esc(dayHead(d, i))}</h3>`;
     if (!v.length) {
-      html += ["e", "w", "h"].map((k) => `<p class="nl"><span class="dot ${k}" aria-hidden="true"></span><span>${esc(SR.emptyLine({ kind: k, day: d, today: TODAY, city: p.c, o: p.o }).text)}</span></p>`).join("");
+      html += ["e", "w", "h"].filter((k) => SR.covers(k, p.c, p.o)).map((k) => `<p class="nl"><span class="dot ${k}" aria-hidden="true"></span><span>${esc(SR.emptyLine({ kind: k, day: d, today: TODAY, city: p.c, o: p.o }).text)}</span></p>`).join("") + (p.o && SR.gapLine(p.c, p.o) ? `<p class="nl gap"><span class="dot no" aria-hidden="true"></span><span>${esc(SR.gapLine(p.c, p.o))}</span></p>` : "");
     } else {
       const g = {}; v.forEach((x) => (g[x.o] = g[x.o] || []).push(x));
       html += Object.keys(g).sort((a, b) => a.localeCompare(b, "sr")).map((o) => `<div class="grp"><h3>${esc(o)}</h3>${g[o].map((x) => `<div class="row"><span class="dot ${x.k}" aria-hidden="true"></span><div><p class="u">${esc(short(x.u, 220))}</p><p class="s">${esc(x.o)}<span class="tag t-${x.k}">${KN[x.k]}</span>${x.s === "k" ? '<span class="tag k">kvar</span>' : ""}</p></div><div class="tm">${esc(x.t)}</div></div>`).join("")}</div>`).join("");
@@ -133,6 +133,7 @@ function page(p) {
   sw('<script src="addr.js"></script>', `<script>window.PRESET=${JSON.stringify({ c: p.c, o: p.o || null })}</script>\n<script src="/addr.js"></script>`);
   sw('<script src="ulice.js"></script>', '<script src="/ulice.js"></script>');
   sw('<script src="sr.js"></script>', '<script src="/sr.js"></script>');
+  sw('<script src="vreme.js"></script>', '<script src="/vreme.js"></script>');
   sw('<script src="bgmap.js"></script>', '<script src="/bgmap.js"></script>');
   sw('<script src="qr.js"></script>', '<script src="/qr.js"></script>');
   sw('<script src="streetmap.js"></script>', '<script src="/streetmap.js"></script>');
@@ -143,7 +144,7 @@ function page(p) {
 // strane ulica (/ulica/vracar/krunska/): funkcija dobija gotov šablon sa apsolutnim putanjama i spisak ulica
 {
   let h = tpl;
-  for (const f of ["addr.js", "ulice.js", "sr.js", "bgmap.js", "qr.js", "streetmap.js", "app.js"]) {
+  for (const f of ["addr.js", "ulice.js", "sr.js", "vreme.js", "bgmap.js", "qr.js", "streetmap.js", "app.js"]) {
     const a = `<script src="${f}"></script>`; if (!h.includes(a)) throw new Error("Šablon se promenio, nema: " + a);
     h = h.replace(a, (f === "addr.js" ? "<script>window.PRESET=__PRESET__</script>\n" : "") + `<script src="/${f}"></script>`);
   }

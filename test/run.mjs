@@ -339,3 +339,5 @@ console.log("✓ mapa zatvorenih ulica: spremljene mape se učitavaju");
   console.log("✓ gde najčešće puca: samo kvarovi, bez duplikata, bez nepoznate opštine");
 }
 await import("./ulice.mjs");
+
+await import("./gradovi.mjs");
