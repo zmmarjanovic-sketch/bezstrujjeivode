@@ -98,3 +98,7 @@ console.log(`✓ vodovodi i toplane ostalih gradova: ${CITY_SOURCES.length} izvo
   for (const c of ["bg", "ns", "rs"]) for (const p of Addr.PLACES[c]) assert.equal(Vreme.regions(c, p).length, 1, p);
   console.log("✓ upozorenja na vreme: oblast za svako mesto, novija objava zamenjuje staru");
 }
+{ // slovne greške iz objave ne seku spisak ulica (Jagodina, 23. 12.)
+  const ja = CITY_SOURCES.find((x) => x.id === "vik-ja").parse(JSON.stringify([{ date: "2026-12-23T11:41:26", link: "https://jpstandard.rs/x", title: { rendered: "ОБАВЕШТЕЊЕ" }, content: { rendered: "<p>ЈП „Стандард“ обавештава грађане да ће дана 23.12.2026.године,због радова на водоводној мрежи доћи до прекида снабдевања воде у насељу Кајсијар, и у ули. Милана Мијалковића, Косте Абрашевића, Карђорђева као и у околним улицамау периоду од 11:45 часова до завршетка радова.</p>" } }]));
+  assert.deepEqual([ja.length, ja[0].t, /Milana Mijalkovića, Koste Abraševića/.test(ja[0].u)], [1, "od 11:45", true]);
+}

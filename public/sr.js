@@ -57,7 +57,27 @@
     const next = p.next ? `Sledeće: ${shortDay(p.next.date)}${p.next.o ? ", " + p.next.o : ""}${p.next.t ? " " + p.next.t : ""}` : "";
     return { text, next };
   }
-  const api = { acc, emptyLine, shortDay, dayWord, plus, covers, gapLine, setDown, COVER };
+  // vreme u spisku: radovi koji traju više dana "u toku do 1. 6. 2027.", ostalo kako piše u objavi
+  const dmy = (d) => `${+d.slice(8, 10)}. ${+d.slice(5, 7)}. ${d.slice(0, 4)}.`;
+  function timeText(x, today) {
+    if (!x.to) return x.t;
+    if (x.date > today) return x.op ? `od ${dmy(x.date)}` : `od ${+x.date.slice(8, 10)}. ${+x.date.slice(5, 7)}. do ${dmy(x.to)}`;
+    return x.op ? "u toku" : `u toku do ${dmy(x.to)}`;
+  }
+  // radovi i kvarovi bez poznate opštine idu u svoju grupu, na kraj spiska
+  const placeLabel = (x) => (x.c === "bg" && x.o === "Beograd" ? "Beograd, ostalo" : x.o);
+  const byPlace = (a, b) => (a === "Beograd, ostalo") - (b === "Beograd, ostalo") || a.localeCompare(b, "sr");
+  // kratko ime mesta radova za sklopljeni red: "Radovi u ulici Banatska" → "Banatska"
+  function roadName(u) {
+    const s = String(u).replace(/^Radovi,\s*/, "").replace(/,\s*(?:faza|deonica|\d+\. etapa).*$/i, "");
+    let m = s.match(/(?:ulic[aei]|Ulici)\s+(?:od\s+)?(\p{Lu}[^,]*?)(?=\s+(?:prema|do|u naselju)\s|,|$)/u) || s.match(/u\s+(\p{Lu}[^,]*?)\s+ulici/u);
+    if (m) return m[1].replace(/^(\p{Lu}\p{L}*sk)oj$/u, "$1a");
+    const up = (t) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+    if ((m = s.match(/put[au]?\s+I+\s?[AB]\s+reda\s+broj\s+\d+:\s*(.+)$/u))) return up(m[1].split(",").pop().trim().replace(/^mesto\s+/, "").replace(/^buduća petlja/, "petlja"));
+    if ((m = s.match(/^Radovi na (izgradnj|rekonstrukcij|uređenj|uklanjanj)[iu]\s+(.+)$/iu))) return up(m[1]) + (/^(izgradnj|rekonstrukcij)/i.test(m[1]) ? "a " : "e ") + m[2];
+    return up(s.replace(/^Radovi\s+(?:na|u)\s+/u, "").replace(/^državnom putu/i, "Državni put").replace(/^Putu za/, "Put za"));
+  }
+  const api = { roadName, timeText, placeLabel, byPlace, acc, emptyLine, shortDay, dayWord, plus, covers, gapLine, setDown, COVER };
   if (typeof module === "object" && module.exports) module.exports = api;
   root.SR = api;
 })(typeof window !== "undefined" ? window : globalThis);

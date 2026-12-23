@@ -103,6 +103,10 @@ Izvor slike: `design/og.html`. Ako promeniš dizajn, napravi novu sliku iz tog f
 ## Radovi na putu / zatvorene ulice
 
 - **Beograd:** Grad Beograd → Servisne informacije → Saobraćaj i prevoz (`parseBgSaobracaj`). Uzimaju se samo članci o radovima, sa periodom i ulicom. Ostali članci se preskaču (npr. red vožnje za praznik).
+- **Beograd, Sekretarijat za javni prevoz** (`lib/beograd.mjs`, `bg-prevoz`): bgprevoz.rs/linije/aktuelne-izmene. Spisak se čita najviše dvaput dnevno, a strana svake izmene samo jednom (stanje u Blobs ključu `bgprevoz`). Uzimaju se samo radovi, ne i manifestacije.
+- **Putevi Srbije** (`putevi`): stanje/radovi-sajt.php, samo stavke čiji naslov pominje mesta oko Beograda. Stalne zabrane za kamione ne ulaze.
+- Isti radovi iz više izvora (ista ulica ili isti broj puta, a datumi se preklapaju) prikazuju se jednom: `dedupeRadovi`, prednost ima Sekretarijat, pa beograd.rs, pa Putevi Srbije.
+- Kad ista ulica postoji u više opština i iz ukrštanja se ne vidi koja je, radovi idu u grupu „Beograd, ostalo“.
 - **Novi Sad:** JGSP Novi Sad → Izmene u saobraćaju (`parseNsGsp`). Svaka izmena trase „u skladu sa rešenjem Gradske uprave za saobraćaj i puteve“ nosi period i razlog.
 - Radovi imaju početak (`date`) i kraj (`to`), pa se na sajtu prikazuju svakog dana dok traju.
 - Obaveštenje stiže na dan početka (ili veče pre) ako je ulica praćena.

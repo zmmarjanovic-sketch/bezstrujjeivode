@@ -341,3 +341,4 @@ console.log("✓ mapa zatvorenih ulica: spremljene mape se učitavaju");
 await import("./ulice.mjs");
 
 await import("./gradovi.mjs");
+await import("./beograd.mjs");

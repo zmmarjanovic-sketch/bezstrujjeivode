@@ -87,9 +87,9 @@ function prerender(p) {
     if (!v.length) {
       html += ["e", "w", "h"].filter((k) => SR.covers(k, p.c, p.o)).map((k) => `<p class="nl"><span class="dot ${k}" aria-hidden="true"></span><span>${esc(SR.emptyLine({ kind: k, day: d, today: TODAY, city: p.c, o: p.o }).text)}</span></p>`).join("") + (p.o && SR.gapLine(p.c, p.o) ? `<p class="nl gap"><span class="dot no" aria-hidden="true"></span><span>${esc(SR.gapLine(p.c, p.o))}</span></p>` : "");
     } else {
-      const g = {}; v.forEach((x) => (g[x.o] = g[x.o] || []).push(x));
-      html += Object.keys(g).sort((a, b) => a.localeCompare(b, "sr")).map((o) => `<div class="grp"><h3>${esc(o)}</h3>${g[o].map((x) => `<div class="row"><span class="dot ${x.k}" aria-hidden="true"></span><div><p class="u">${esc(short(x.u, 220))}</p><p class="s">${esc(x.o)}<span class="tag t-${x.k}">${KN[x.k]}</span>${x.s === "k" ? '<span class="tag k">kvar</span>' : ""}</p></div><div class="tm">${esc(x.t)}</div></div>`).join("")}</div>`).join("");
-      for (const x of v) if (ld.length < 30) ld.push({ "@type": "ListItem", position: ld.length + 1, name: `${KN[x.k]} · ${x.o} · ${ddmm(d)} ${x.t}`, description: short(x.u, 200) });
+      const g = {}; v.forEach((x) => (g[SR.placeLabel(x)] = g[SR.placeLabel(x)] || []).push(x));
+      html += Object.keys(g).sort(SR.byPlace).map((o) => `<div class="grp"><h3>${esc(o)}</h3><div class="rows">${g[o].map((x) => `<div class="row"><div class="tm">${esc(SR.timeText(x, TODAY))}${x.as ? `<span class="st tom">stanje od ${esc(x.as)}</span>` : ""}</div><span class="dot ${x.k}" aria-hidden="true"></span><div class="what"><p class="u">${esc(short(x.u, 220))}</p><p class="s">${KN[x.k]}${x.s === "k" ? ", kvar" : ""}</p></div></div>`).join("")}</div></div>`).join("");
+      for (const x of v) if (ld.length < 30) ld.push({ "@type": "ListItem", position: ld.length + 1, name: `${KN[x.k]} · ${x.o} · ${ddmm(d)} ${SR.timeText(x, TODAY)}`, description: short(x.u, 200) });
     }
     html += "</section>";
   });
@@ -126,7 +126,7 @@ function page(p) {
   sw(/<meta property="og:url" content="[^"]*">/.exec(h)[0], `<meta property="og:url" content="${url}">\n<link rel="canonical" href="${url}">`);
   { const tail = `struja, voda, grejanje i radovi · ${p.kind === "opština" ? "opština " + p.name : p.name}`;
     sw(/<p class="eyebrow" id="dateline">[^<]*<\/p>/.exec(h)?.[0] || "<p class=\"eyebrow\" id=\"dateline\">", `<p class="eyebrow" id="dateline" data-tail="${esc(tail)}">${esc(tail.charAt(0).toUpperCase() + tail.slice(1))}</p>`); }
-  sw(/<h1 class="display">[\s\S]*?<\/h1>/.exec(h)[0], `<h1 class="display">Bez struje<br>ili vode<br><span>${esc(p.loc)}?</span></h1>`);
+  sw(/<h1 class="display">[\s\S]*?<\/h1>/.exec(h)[0], `<h1 class="display">Bez <span class="cs">struje</span><br>ili <span>vode</span><br>${esc(p.loc)}?</h1>`);
   sw(/<p class="lead">[\s\S]*?<\/p>/.exec(h)[0], `<p class="lead">Upiši svoju ulicu i odmah vidiš da li te čeka isključenje ${esc(p.loc)}: danas i narednih dana.<span class="lead2"> Podaci Elektrodistribucije, vodovoda i toplana, osveženi svakog sata.</span></p>`);
   sw('<a class="logo" href="#"', '<a class="logo" href="/"');
   sw('href="og.jpg"', 'href="/og.jpg"');
