@@ -12,7 +12,7 @@ B.setUlice(JSON.parse(readFileSync(new URL("../public/data/ulice.json", import.m
 const next = (d, n = 1) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const on = (x, d) => (x.to ? x.date <= d && d <= x.to : x.date === d); // isto pravilo kao na sajtu
 
-const pages = JSON.parse(F("bgp-strane.json")), list = B.parseBgpList(F("bgp-lista.html")), det = Object.fromEntries(Object.entries(pages).map(([id, h]) => [id, B.parseBgpDetail(h)]));
+const pages = JSON.parse(F("bgp-strane.json")), list = B.parseBgpList(F("bgp-lista.html")), det = Object.fromEntries(Object.entries(pages).map(([id, h]) => [id, { det: B.parseBgpText(h.slice(h.indexOf('class="editor"'), h.indexOf("Зона радова") + 1 || undefined)) }]));
 const bgp = B.bgpItems(list, det, T), by = (id) => bgp.find((x) => x.src.endsWith("/" + id));
 { // Sekretarijat za javni prevoz
   assert.equal(list.length, 21); assert.deepEqual([list[0].id, list[0].from, list[0].to, list[0].lines.length], ["1174", "2026-12-22", "2026-12-27", 15]);
@@ -40,17 +40,36 @@ const bgp = B.bgpItems(list, det, T), by = (id) => bgp.find((x) => x.src.endsWit
   assert.equal(B.bgpItems(list, det, "2026-12-28").some((z) => z.src.endsWith("/1174")), false);
   console.log("✓ rad od više dana prikazuje se svakog dana u svom periodu");
 }
-{ // spisak najviše dvaput dnevno, svaka strana jednom
-  const st = {}, asked = []; let fail = false;
-  const get = async (u) => { asked.push(u); if (fail) throw new Error("500"); return u === B.BGP_LIST ? F("bgp-lista.html") : pages[u.split("/").pop()]; };
-  const h0 = Date.parse("2026-12-23T05:00:00+01:00"), run = (h) => B.refreshBgp(st, get, { now: h0 + h * 36e5, deadline: Date.now() + 5000 });
-  let last; for (let h = 0; h < 24; h++) last = await run(h);
-  const n = asked.filter((u) => u === B.BGP_LIST).length, one = asked.filter((u) => u !== B.BGP_LIST);
-  assert.equal(n, 2, "spisak dvaput u 24 sata"); assert.equal(last.length, 21);
-  for (const id of Object.keys(pages)) assert.ok(one.filter((u) => u.endsWith("/" + id)).length <= (det[id].length ? 1 : 3), id);
-  assert.equal(new Set(one).size, 21);
-  fail = true; await assert.rejects(run(30)); await assert.rejects(run(31)); assert.equal(st.list.length, 21, "neuspeh ne briše spisak"); fail = false; assert.equal((await run(32)).length, 21);
-  console.log("✓ bgprevoz.rs: spisak dvaput dnevno, svaka strana jednom, neuspeh se ponavlja sledećeg sata");
+{ // spisak najviše dvaput dnevno; tekst i tačna lokacija svih izmena stižu sa te jedne strane
+  const S = F("bgp-spisak.html"), st = {}, asked = []; let fail = false;
+  const get = async (u) => { asked.push(u); if (fail) throw new Error("500"); return S; };
+  const h0 = Date.parse("2026-12-26T05:00:00+01:00"), run = (h) => B.refreshBgp(st, get, { now: h0 + h * 36e5 });
+  let last; for (let h = 0; h < 19; h++) last = await run(h);
+  assert.deepEqual(asked, [B.BGP_LIST, B.BGP_LIST], "dva čitanja u 19 sati, bez otvaranja pojedinačnih strana"); assert.equal(last.length, 22);
+  const m = (id) => last.find((x) => x.src.endsWith("/" + id));
+  assert.ok(last.every((x) => x.m && x.m.p[0] > 20 && x.m.p[1] > 44), "svaka izmena ima mesto na mapi"); assert.equal(last.filter((x) => x.m.z).length, 12);
+  assert.deepEqual([m(1090).m.n, m(1090).m.a, m(1090).m.b], [["Vojvođanska"], "Hajduk Veljkova", "Šekspirova"]); assert.deepEqual(m(1175).m.n, ["Surčinska", "Vojvođanska"]);
+  assert.equal(m(1175).u, "Radovi u ulicama Surčinska i Vojvođanska"); assert.match(m(649).n, /„Savski trg“/); assert.ok(!last.some((x) => /&\w+|undefined|[Ѐ-ӿ]/.test(x.u + x.n)));
+  fail = true; await assert.rejects(run(30)); await assert.rejects(run(31)); assert.equal(st.list.length, 22, "neuspeh ne briše spisak"); fail = false; assert.equal((await run(32)).length, 22);
+  assert.throws(() => B.parseBgpMap("<table></table>"), /promenjen izgled/);
+  // staro stanje iz prethodne verzije (bez mape) čita spisak odmah
+  const old = { at: h0, list: st.list, det: {} }; asked.length = 0; await B.refreshBgp(old, get, { now: h0 + 36e5 }); assert.equal(asked.length, 1); assert.equal(old.det, undefined);
+  console.log("✓ bgprevoz.rs: jedna strana dvaput dnevno daje tekst i mesto svih radova");
+}
+{ // mapa: crta se deonica sa radovima, ne cela ulica
+  await import("../public/streetmap.js"); const SM = globalThis.StreetMap, W = JSON.parse(F("mapa-ulice.json")), it = B.bgpItems(B.parseBgpList(F("bgp-spisak.html")), B.parseBgpMap(F("bgp-spisak.html")), "2026-12-26");
+  const len = (l) => l.slice(1).reduce((s, q, i) => s + Math.hypot((q[0] - l[i][0]) * 78900, (q[1] - l[i][1]) * 111200), 0);
+  const draw = (id) => { const x = it.find((y) => y.m.id === id), ways = SM.toWays(W[id].map(([h, n, l, g]) => ({ tags: h[0] === "~" ? { waterway: h.slice(1), name: n } : { highway: h, name: n, "name:sr-Latn": l }, geometry: g.map(([lon, lat]) => ({ lon, lat })) }))); return SM.shape(JSON.parse(JSON.stringify(SM.zoneFrom(ways, x.m)))); };
+  const a = draw("1090"), b = draw("1133"), c = draw("1156");
+  assert.ok(len(a.lines[0]) > 480 && len(a.lines[0]) < 600, "od Hajduk Veljkove do Šekspirove ~540 m, ne svih 6 km Vojvođanske"); assert.ok(len(b.lines[0]) > 250 && len(b.lines[0]) < 320);
+  assert.equal(c.lines.length, 0, "kad se drugi kraj ne zna, stoji samo mesto radova"); assert.ok(c.p && a.around.length > 20);
+  assert.deepEqual(["Bulevar Mihajla Pupina"], SM.streetNames("Radovi u ulici Bulevar Mihajla Pupina, faza 4")); assert.deepEqual(["Gola bara"], SM.streetNames("Oštećenje mosta iznad kanala u Ulici Gola bara u naselju Ušće"));
+  console.log("✓ mapa radova: samo deonica između dve ulice");
+}
+{ // sklopljena opština: brojevi po vrsti i imena ulica
+  const g = SR.groupSum([{ k: "e", u: "Naselje Dobanovci: Autoput Bg-Šid: bb, Dušanova: 140-142" }, { k: "w", u: "Cara Lazara 1 – Naselje Gaj" }, { k: "r", u: "Radovi u ulici Banatska" }, { k: "h", u: "Radovi na toplovodu: u Nušićevoj ulici 10" }]);
+  assert.deepEqual(g.counts.map((c) => c.k + c.n), ["e1", "w1", "h1", "r1"]); assert.deepEqual(g.names, ["Autoput Bg-Šid, Dušanova", "Cara Lazara 1", "Banatska"]); assert.equal(g.more, 1);
+  console.log("✓ sklopljena opština kaže šta je unutra");
 }
 { // Putevi Srbije
   const P = B.parsePutevi(F("putevi.html"), T), f = (r) => P.find((x) => r.test(x.u));

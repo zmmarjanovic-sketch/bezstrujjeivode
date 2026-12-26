@@ -245,29 +245,41 @@ function list(){
   const v=D.filter(x=>x.c===city&&(!fo||x.o===fo)&&on(x,day)&&(!kind||x.k===kind)&&inSearch(x));
   const i=DAYS.indexOf(day);
   $("#ttl").innerHTML=esc(cap(i<2?dayName(day,i):longDate(day))+(fo?" · "+fo:" u "+CN[city])+(kind?" · "+KN[kind]:""))+(fo?` <button type="button" class="fox" id="fox">ceo ${city==="rs"?"spisak":"grad"} ✕</button>`:"");
+  $("#oall").hidden=true;
   if(!D.length){if(!$("#list").dataset.pre)$("#list").innerHTML='<p class="empty">Učitavam isključenja…</p>';return}
   if(!v.length){$("#list").innerHTML=q?`<p class="empty">Ništa ne odgovara pretrazi „${esc(q)}“. Proveri pravopis ili pogledaj drugi dan.</p>`:`<div class="none only">${noneLines(v)}</div>`;return}
   const top=v.filter(mine),rest=v.filter(x=>!mine(x));
   const groups={};rest.forEach(x=>{const o=SR.placeLabel(x);(groups[o]=groups[o]||[]).push(x)});
   // red kao na tabli sa polascima: vreme, ulica, pa vrsta i izvor. Opština je u naslovu grupe i ne ponavlja se.
   const row=(x,place)=>{const st=status(x),lk=onlyLokal(x),o=[place?SR.placeLabel(x):"",x.c==="rs"&&x.ogr&&x.ogr!==x.o?x.ogr:""].filter(Boolean).map(hl).join(" · ");
-    return `<div class="row${mine(x)?" mine":""}${lk?" lokal":""}${st.c==="done"?" done":""}"><div class="tm">${esc(SR.timeText(x,TODAY))}${x.as?`<span class="st tom">stanje od ${esc(x.as)}</span>`:x.to?"":`<span class="st ${st.c}">${esc(st.l)}</span>`}</div><span class="dot ${x.k}" aria-hidden="true"></span><div class="what">${streets(x)}<p class="s">${o?o+" · ":""}${KN[x.k]}${x.s==="k"?", kvar":""}${lk?", samo lokal":""} · <a class="src" href="${esc(x.src)}" target="_blank" rel="noopener">izvor</a></p></div><div class="acts">${x.k==="r"&&window.StreetMap&&StreetMap.key(x)?`<button class="cp mp" data-id="${x.id}" aria-expanded="${OPENMAP.has(x.id)}">${OPENMAP.has(x.id)?"Sakrij mapu":"Mapa"}</button>`:""}<details class="mm"><summary class="cp dots" aria-label="Još: štampa i kopiranje">⋯</summary><div class="menu"><button class="cp pr" data-id="${x.id}">Odštampaj za oglasnu tablu</button><button class="cp" data-id="${x.id}">Kopiraj za zgradu</button></div></details></div>${x.k==="r"?`<div class="mapp" id="mp${x.id}"${OPENMAP.has(x.id)?"":" hidden"}></div>`:""}</div>`};
+    return `<div class="row${mine(x)?" mine":""}${lk?" lokal":""}${st.c==="done"?" done":""}"><div class="tm">${esc(SR.timeText(x,TODAY))}${x.as?`<span class="st tom">stanje od ${esc(x.as)}</span>`:x.to?"":`<span class="st ${st.c}">${esc(st.l)}</span>`}</div><span class="dot ${x.k}" aria-hidden="true"></span><div class="what">${streets(x)}<p class="s">${o?o+" · ":""}${KN[x.k]}${x.s==="k"?", kvar":""}${lk?", samo lokal":""} · <a class="src" href="${esc(x.src)}" target="_blank" rel="noopener">izvor</a></p></div><div class="acts">${x.k==="r"&&window.StreetMap&&(x.m||StreetMap.key(x))?`<button class="cp mp" data-id="${x.id}" aria-expanded="${OPENMAP.has(x.id)}">${OPENMAP.has(x.id)?"Sakrij mapu":"Mapa"}</button>`:""}<details class="mm"><summary class="cp dots" aria-label="Još: štampa i kopiranje">⋯</summary><div class="menu"><button class="cp pr" data-id="${x.id}">Odštampaj za oglasnu tablu</button><button class="cp" data-id="${x.id}">Kopiraj za zgradu</button></div></details></div>${x.k==="r"?`<div class="mapp" id="mp${x.id}"${OPENMAP.has(x.id)?"":" hidden"}></div>`:""}</div>`};
   // radovi traju mesecima, a kvarovi satima: u opštini sa više radova stoje u jednom redu koji se otvara
   const rows=(a,o)=>{const s=sortT(a),R=s.filter(x=>x.k==="r");if(kind||q||R.length<2)return s.map(x=>row(x)).join("");
-    const nm=[...new Set(R.map(x=>SR.roadName(x.u)))],n=R.length,w=n%10===1&&n%100!==11?"rad":n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?"rada":"radova";
+    const nm=[...new Set(R.map(SR.brief))],n=R.length,w=n%10===1&&n%100!==11?"rad":n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?"rada":"radova";
     return s.filter(x=>x.k!=="r").map(x=>row(x)).join("")+`<details class="rw" data-o="${esc(o)}"${OPENRW.has(o)?" open":""}><summary class="row"><span class="tm">${n} ${w}</span><span class="dot r" aria-hidden="true"></span><span class="what"><span class="u">${esc(nm.slice(0,4).join(", "))}${nm.length>4?` <span class="mut2">i još ${nm.length-4}</span>`:""}</span><span class="s">Radovi na putu</span></span><span class="mutl"></span></summary>${R.map(x=>row(x)).join("")}</details>`};
   // "samo lokal" ide na kraj grupe
   const sortT=a=>a.slice().sort((p,r)=>(p.k==="r")-(r.k==="r")||onlyLokal(p)-onlyLokal(r)||order[status(p).c]-order[status(r).c]||p.t.localeCompare(r.t));
-  const nl=noneLines(v);
-  $("#list").innerHTML=(top.length?`<div class="grp"><h3>Tvoje ulice</h3><div class="rows">${sortT(top).map(x=>row(x,1)).join("")}</div></div>`:"")+
-    Object.keys(groups).sort(SR.byPlace).map(o=>`<div class="grp"><h3>${esc(o)}</h3><div class="rows">${rows(groups[o],o)}</div></div>`).join("")+
+  const nl=noneLines(v),keys=Object.keys(groups).sort(SR.byPlace),few=!!q||!!fo||rest.length<=6||keys.length<=2;
+  const oa=$("#oall");oa.hidden=few;oa.textContent=ALLOPEN?"Zatvori sve":"Otvori sve";
+  $("#list").innerHTML=(top.length?`<div class="grp mineg"><h3>Tvoje ulice</h3><div class="rows">${sortT(top).map(x=>row(x,1)).join("")}</div></div>`:"")+
+    // opštine su sklopljene u po jedan red; kratak spisak, pretraga i izabrana opština odmah su otvoreni
+    keys.map(o=>`<details class="grp" data-o="${esc(o)}"${ALLOPEN||few||OPENGR.has(o)?" open":""}>${SR.groupHead(o,sortT(groups[o]),esc)}<div class="rows">${rows(groups[o],o)}</div></details>`).join("")+
     (nl?`<div class="none">${nl}</div>`:"");
   OPENMAP.forEach(id=>{const el=document.getElementById("mp"+id);if(el)showMap(D[id],el)});
 }
 // --- mapa zatvorene ulice: prvo spremljena mapa, pa keš u telefonu, pa uživo iz OpenStreetMap-a
-const OPENMAP=new Set(),OPENRW=new Set(),GEO={};
-$("#list").addEventListener("toggle",e=>{const d=e.target;if(d.classList.contains("rw"))OPENRW[d.open?"add":"delete"](d.dataset.o)},true);
+const OPENMAP=new Set(),OPENRW=new Set(),OPENGR=new Set(),GEO={};let ALLOPEN=false;
+$("#list").addEventListener("toggle",e=>{const d=e.target;if(d.classList.contains("rw"))OPENRW[d.open?"add":"delete"](d.dataset.o);else if(d.classList.contains("grp")&&!ALLOPEN)OPENGR[d.open?"add":"delete"](d.dataset.o)},true);
+$("#oall").addEventListener("click",()=>{ALLOPEN=!ALLOPEN;OPENGR.clear();list();track("otvori-sve")});
 async function streetGeo(x){
+  if(x.m){ // tačna lokacija: mapa spremljena uz sajt, pa keš u telefonu, pa okolne ulice iz OpenStreetMap-a
+    const k="r"+x.m.id,sig=JSON.stringify([x.m.p,x.m.z||0,x.m.a||0,x.m.b||0]);if(GEO[k])return GEO[k];
+    try{const r=await fetch(ROOT+"data/radovi/"+x.m.id+".json");if(r.ok){const j=await r.json();if(j.sig===sig)return GEO[k]=j.g}}catch(e){}
+    try{const c=JSON.parse(localStorage.getItem("bsv-geo-"+k)||"null");if(c&&c.sig===sig&&Date.now()-c.at<30*864e5)return GEO[k]=c.g}catch(e){}
+    const g=await StreetMap.zone(x.m);
+    try{localStorage.setItem("bsv-geo-"+k,JSON.stringify({at:Date.now(),sig,g}))}catch(e){}
+    return GEO[k]=g;
+  }
   const k=StreetMap.key(x);if(GEO[k])return GEO[k];
   try{const r=await fetch(ROOT+"data/streets/"+k+".json");if(r.ok)return GEO[k]=await r.json()}catch(e){}
   try{const c=JSON.parse(localStorage.getItem("bsv-geo-"+k)||"null");if(c&&Date.now()-c.at<30*864e5)return GEO[k]=c.g}catch(e){}
@@ -277,10 +289,9 @@ async function streetGeo(x){
 }
 async function showMap(x,el){
   if(el.dataset.ok)return;
-  el.innerHTML='<p class="smload">Crtam mapu ulice i okoline…</p>';
-  try{const g=await streetGeo(x);StreetMap.render(el,g,{cyr:CYR,label:StreetMap.streetNames(x.u).join(" i ")});el.dataset.ok=1;
-    el.insertAdjacentHTML("beforeend",`<p class="smnote">Ljubičasto je cela ulica. Tačan deo pod radovima i obilaznice su u opisu i na <a href="${esc(x.src)}" target="_blank" rel="noopener">izvoru</a>.</p>`)}
-  catch(err){el.innerHTML=`<p class="smload">Mapa trenutno nije dostupna (${esc(err.message||"greška")}). Pokušaj ponovo malo kasnije.</p>`}
+  el.innerHTML='<p class="smwait">Crtam mapu…</p>';
+  try{const g=await streetGeo(x);StreetMap.render(el,g,{cyr:CYR,ends:x.m?[x.m.a,x.m.b]:[],label:x.m?(x.m.n||[])[0]||"":StreetMap.streetNames(x.u).join(" i ")});el.dataset.ok=1}
+  catch(err){const p=x.m&&x.m.p;el.innerHTML=`<p class="smwait">Mapa trenutno ne može da se učita.${p?` <a href="https://www.google.com/maps/search/?api=1&query=${p[1]}%2C${p[0]}" target="_blank" rel="noopener">Otvori mesto radova u <span data-lat>Google</span> mapama</a>`:` Mesto radova je opisano na <a href="${esc(x.src)}" target="_blank" rel="noopener">izvoru</a>.`}</p>`}
 }
 // --- obaveštenje za oglasnu tablu zgrade (A4, štampa ili „Sačuvaj kao PDF“)
 const TIPS={
@@ -664,10 +675,11 @@ function renderTop(){
   const per=TOP.from&&TOP.from>addDays(-28)?"Od "+ddmm(TOP.from)+" do danas":"Poslednjih 30 dana";
   $("#topsub").textContent=`${per}, po ${city==="bg"?"opštinama":"mestima"}. Brojimo kvarove na vodovodu i grejanju, a kvar koji traje više dana brojimo jednom.`;
   const KW={w:"voda",h:"grejanje",e:"struja"};
-  $("#toplist").innerHTML=L.map((x,i)=>{const parts=["w","h","e"].filter(k=>x.k[k]);
+  const T5=5;$("#toplist").innerHTML=(TOPALL?L:L.slice(0,T5)).map((x,i)=>{const parts=["w","h","e"].filter(k=>x.k[k]);
     const bar=parts.map(k=>`<i class="${k}" style="width:${(x.k[k]/max*100).toFixed(1)}%"></i>`).join("");
-    return `<li><button type="button" class="trow" data-o="${esc(x.o)}"><span class="tn">${i+1}</span><span class="tnm">${esc(x.o)}</span><span class="tbar" aria-hidden="true">${bar}</span><span class="tc">${esc(pl(x.n,"kvar","kvara","kvarova"))}</span><small class="tk">${esc(parts.map(k=>KW[k]+" "+x.k[k]).join(" · "))}</small></button></li>`}).join("");
+    return `<li><button type="button" class="trow" data-o="${esc(x.o)}"><span class="tn">${i+1}</span><span class="tnm">${esc(x.o)}</span><span class="tbar" aria-hidden="true">${bar}</span><span class="tc">${esc(pl(x.n,"kvar","kvara","kvarova"))}</span><small class="tk">${esc(parts.map(k=>KW[k]+" "+x.k[k]).join(" · "))}</small></button></li>`}).join("")+(L.length>T5?`<li class="tmore"><button type="button" id="topall">${TOPALL?"Prikaži prvih "+T5:"Prikaži svih "+L.length}</button></li>`:"");
 }
+let TOPALL=false;$("#toplist").addEventListener("click",e=>{if(!e.target.closest("#topall"))return;TOPALL=!TOPALL;renderTop();if(!TOPALL)$("#top").scrollIntoView({behavior:RM?"auto":"smooth"})});
 $("#toplist").addEventListener("click",e=>{const b=e.target.closest(".trow");if(!b)return;fo=b.dataset.o;q="";$("#q").value="";all();$("#spisak").scrollIntoView({behavior:RM?"auto":"smooth"});track("top-opstina")});
 
 // --- ćirilica / latinica
@@ -697,7 +709,7 @@ try{pushOn=localStorage.getItem("bsv-push")==="on"}catch(e){}
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").then(r=>{SWR=r;pushUI()}).catch(()=>pushUI());
-addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("#install").hidden=false});
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;const b=$("#install");if(matchMedia("(max-width:700px)").matches)$("#simcta").after(b);b.hidden=false}); // na telefonu nema mesta u zaglavlju
 $("#install").addEventListener("click",async()=>{if(!deferredInstall)return;deferredInstall.prompt();const ch=await deferredInstall.userChoice.catch(()=>({}));if(ch&&ch.outcome==="accepted")track("instalirano");deferredInstall=null;$("#install").hidden=true});
 const pushSupported=()=>!!SWR&&"PushManager" in window&&"Notification" in window;
 const b64u=s=>{const p="=".repeat((4-s.length%4)%4);const r=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};

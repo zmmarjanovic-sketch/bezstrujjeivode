@@ -103,7 +103,8 @@ Izvor slike: `design/og.html`. Ako promeniš dizajn, napravi novu sliku iz tog f
 ## Radovi na putu / zatvorene ulice
 
 - **Beograd:** Grad Beograd → Servisne informacije → Saobraćaj i prevoz (`parseBgSaobracaj`). Uzimaju se samo članci o radovima, sa periodom i ulicom. Ostali članci se preskaču (npr. red vožnje za praznik).
-- **Beograd, Sekretarijat za javni prevoz** (`lib/beograd.mjs`, `bg-prevoz`): bgprevoz.rs/linije/aktuelne-izmene. Spisak se čita najviše dvaput dnevno, a strana svake izmene samo jednom (stanje u Blobs ključu `bgprevoz`). Uzimaju se samo radovi, ne i manifestacije.
+- **Beograd, Sekretarijat za javni prevoz** (`lib/beograd.mjs`, `bg-prevoz`): bgprevoz.rs/linije/aktuelne-izmene, najviše dvaput dnevno (stanje u Blobs ključu `bgprevoz`). Ta jedna strana nosi tabelu, tekst, tačnu lokaciju i ucrtanu deonicu svih izmena (`let izmene = [...]`), pa se pojedinačne strane ne otvaraju. Uzimaju se samo radovi, ne i manifestacije.
+- **Mape radova** (`public/streetmap.js`): crta se deonica iz objave, ili deo ulice između dve ulice iz teksta; kad se deonica ne zna, stoji samo mesto radova. Okolne ulice su iz OpenStreetMap-a: spremljene u `public/data/radovi/{id}.json`, a za nove radove se učitavaju uživo i čuvaju u pregledaču 30 dana.
 - **Putevi Srbije** (`putevi`): stanje/radovi-sajt.php, samo stavke čiji naslov pominje mesta oko Beograda. Stalne zabrane za kamione ne ulaze.
 - Isti radovi iz više izvora (ista ulica ili isti broj puta, a datumi se preklapaju) prikazuju se jednom: `dedupeRadovi`, prednost ima Sekretarijat, pa beograd.rs, pa Putevi Srbije.
 - Kad ista ulica postoji u više opština i iz ukrštanja se ne vidi koja je, radovi idu u grupu „Beograd, ostalo“.

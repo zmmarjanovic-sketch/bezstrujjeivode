@@ -53,10 +53,10 @@ if (process.argv.includes("--clean")) {
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 const gcTag = GC ? `<script data-goatcounter="https://${GC}.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>\n</head>` : "</head>";
 const link = (p, txt) => `<a href="/${p.path}">${esc(txt)}</a>`;
-const placesNav = `<nav class="places" aria-label="Isključenja po mestima">
+const placesNav = `<details class="places"><summary>Isključenja po mestima</summary>
 <div><b>Beograd</b> ${[link(PAGES[0], "ceo grad"), ...PAGES.filter((p) => p.c === "bg" && p.o).map((p) => link(p, p.name))].join(" ")}</div>
 <div><b>Vojvodina i ostala Srbija</b> ${PAGES.filter((p) => p.c !== "bg").map((p) => link(p, p.name)).join(" ")}</div>
-</nav>`;
+</details>`;
 
 // ---------- podaci za spisak u HTML-u ----------
 const belgradeDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Belgrade", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -88,7 +88,7 @@ function prerender(p) {
       html += ["e", "w", "h"].filter((k) => SR.covers(k, p.c, p.o)).map((k) => `<p class="nl"><span class="dot ${k}" aria-hidden="true"></span><span>${esc(SR.emptyLine({ kind: k, day: d, today: TODAY, city: p.c, o: p.o }).text)}</span></p>`).join("") + (p.o && SR.gapLine(p.c, p.o) ? `<p class="nl gap"><span class="dot no" aria-hidden="true"></span><span>${esc(SR.gapLine(p.c, p.o))}</span></p>` : "");
     } else {
       const g = {}; v.forEach((x) => (g[SR.placeLabel(x)] = g[SR.placeLabel(x)] || []).push(x));
-      html += Object.keys(g).sort(SR.byPlace).map((o) => `<div class="grp"><h3>${esc(o)}</h3><div class="rows">${g[o].map((x) => `<div class="row"><div class="tm">${esc(SR.timeText(x, TODAY))}${x.as ? `<span class="st tom">stanje od ${esc(x.as)}</span>` : ""}</div><span class="dot ${x.k}" aria-hidden="true"></span><div class="what"><p class="u">${esc(short(x.u, 220))}</p><p class="s">${KN[x.k]}${x.s === "k" ? ", kvar" : ""}</p></div></div>`).join("")}</div></div>`).join("");
+      html += Object.keys(g).sort(SR.byPlace).map((o) => `<details class="grp"${Object.keys(g).length <= 2 ? " open" : ""}>${SR.groupHead(o, g[o], esc)}<div class="rows">${g[o].map((x) => `<div class="row"><div class="tm">${esc(SR.timeText(x, TODAY))}${x.as ? `<span class="st tom">stanje od ${esc(x.as)}</span>` : ""}</div><span class="dot ${x.k}" aria-hidden="true"></span><div class="what"><p class="u">${esc(short(x.u, 220))}</p><p class="s">${KN[x.k]}${x.s === "k" ? ", kvar" : ""}</p></div></div>`).join("")}</div></details>`).join("");
       for (const x of v) if (ld.length < 30) ld.push({ "@type": "ListItem", position: ld.length + 1, name: `${KN[x.k]} · ${x.o} · ${ddmm(d)} ${SR.timeText(x, TODAY)}`, description: short(x.u, 200) });
     }
     html += "</section>";

@@ -70,14 +70,37 @@
   // kratko ime mesta radova za sklopljeni red: "Radovi u ulici Banatska" → "Banatska"
   function roadName(u) {
     const s = String(u).replace(/^Radovi,\s*/, "").replace(/,\s*(?:faza|deonica|\d+\. etapa).*$/i, "");
-    let m = s.match(/(?:ulic[aei]|Ulici)\s+(?:od\s+)?(\p{Lu}[^,]*?)(?=\s+(?:prema|do|u naselju)\s|,|$)/u) || s.match(/u\s+(\p{Lu}[^,]*?)\s+ulici/u);
+    let m = s.match(/(?:ulic[aei]|ulicama|Ulici)\s+(?:od\s+)?(\p{Lu}[^,]*?)(?=\s+(?:prema|do|u naselju)\s|,|$)/u) || s.match(/u\s+(\p{Lu}[^,]*?)\s+ulici/u);
     if (m) return m[1].replace(/^(\p{Lu}\p{L}*sk)oj$/u, "$1a");
     const up = (t) => t.replace(/^\p{Ll}/u, (c) => c.toUpperCase());
     if ((m = s.match(/put[au]?\s+I+\s?[AB]\s+reda\s+broj\s+\d+:\s*(.+)$/u))) return up(m[1].split(",").pop().trim().replace(/^mesto\s+/, "").replace(/^buduća petlja/, "petlja"));
     if ((m = s.match(/^Radovi na (izgradnj|rekonstrukcij|uređenj|uklanjanj)[iu]\s+(.+)$/iu))) return up(m[1]) + (/^(izgradnj|rekonstrukcij)/i.test(m[1]) ? "a " : "e ") + m[2];
     return up(s.replace(/^Radovi\s+(?:na|u)\s+/u, "").replace(/^državnom putu/i, "Državni put").replace(/^Putu za/, "Put za"));
   }
-  const api = { roadName, timeText, placeLabel, byPlace, acc, emptyLine, shortDay, dayWord, plus, covers, gapLine, setDown, COVER };
+  // jedna stavka u nekoliko reči, za sklopljen red opštine
+  function brief(x) {
+    if (x.k === "r") {
+      const t = /tunelsk\p{L}+ vez\p{L}+ od ulice (\p{L}+) do Dunavske padine/iu.exec(x.u), b = /mosta u naselju (\p{Lu}\p{L}+)/u.exec(x.u), r = roadName(x.u);
+      return t ? "Tunel " + t[1] + " – Dunavska padina" : b ? "Most u naselju " + b[1] : /^Državni put/.test(r) && x.m && x.m.n ? x.m.n[0] : r;
+    }
+    let u = String(x.u).replace(/^Naselj[ea]\s+[^:]+:\s*/u, "").replace(/^Radovi na toplovodu:\s*(?:duž\s+|u\s+)?(?:Ulic[ei]\s+)?/u, "").replace(/^(?:U|u) ulic(?:i|ama)\s+/u, "").replace(/^(\p{Lu}\p{L}+)oj ulici/u, "$1a");
+    if (x.k === "e") { const n = [...u.matchAll(/(?:^|,\s*)(\p{Lu}[^:,]*?)\s*:/gu)].map((m) => m[1].trim()); if (n.length) return n.slice(0, 2).join(", "); }
+    u = u.split(/\s+[–-]\s+(?=\p{L})|\s*[(,;]/u)[0].trim(); if (x.k === "e") u = u.replace(/\s+\d.*$/, "");
+    return u.length > 38 ? u.slice(0, 36).replace(/\s+\S*$/, "") + "…" : u;
+  }
+  const KORD = ["e", "w", "h", "g", "r"], KNAME = { e: "struja", w: "voda", h: "grejanje", g: "gas", r: "radovi na putu" };
+  // sadržaj opštine kad je sklopljena: brojevi po vrsti i prvih nekoliko ulica
+  function groupSum(items) {
+    const cnt = {}; items.forEach((x) => (cnt[x.k] = (cnt[x.k] || 0) + 1));
+    const names = [], seen = new Set(); let used = 0;
+    for (const x of items) { const b = brief(x); if (seen.has(b)) { used++; continue; } if (names.length >= 3) continue; seen.add(b); names.push(b); used++; }
+    return { counts: KORD.filter((k) => cnt[k]).map((k) => ({ k, n: cnt[k], name: KNAME[k] })), names, more: items.length - used };
+  }
+  function groupHead(o, items, esc) {
+    const g = groupSum(items);
+    return `<summary class="gh"><h3>${esc(o)}</h3><span class="gs">${esc(g.names.join(", "))}${g.more > 0 ? ` <span class="mut2">i još ${g.more}</span>` : ""}</span><span class="gn">${g.counts.map((c) => `<span class="gk ${c.k}"><span class="sr">${c.name} </span>${c.n}</span>`).join("")}</span></summary>`;
+  }
+  const api = { brief, groupSum, groupHead, roadName, timeText, placeLabel, byPlace, acc, emptyLine, shortDay, dayWord, plus, covers, gapLine, setDown, COVER };
   if (typeof module === "object" && module.exports) module.exports = api;
   root.SR = api;
 })(typeof window !== "undefined" ? window : globalThis);
