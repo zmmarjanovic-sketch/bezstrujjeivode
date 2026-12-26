@@ -78,6 +78,11 @@ const bgp = B.bgpItems(list, det, T), by = (id) => bgp.find((x) => x.src.endsWit
   const k = f(/Kruševica/); assert.deepEqual([k.o, k.date, k.to, k.n], ["Lazarevac", "2026-08-31", "2026-12-26", "Zatvoreno za saobraćaj"]);
   const e = f(/EKSPO/); assert.deepEqual([e.o, e.date, e.op, SR.timeText(e, T)], ["Surčin", "2026-12-17", 1, "u toku"]); assert.ok(on(e, T) && on(e, next(T, 3)));
   assert.equal(B.parsePutevi(F("putevi.html"), "2026-12-27").some((x) => /Kruševica/.test(x.u)), false, "posle kraja nestaje");
+  // strana od 26. 12: zatvaranje u jednom smeru, „Danas, … do 11.00 časova“, dve zatvorene trake
+  const Q = B.parsePutevi(F("putevi-2612.html"), "2026-12-26"), q = (r) => Q.find((x) => r.test(x.u)), bu = q(/Barič/), ub = q(/petlja Ub/), av = q(/Avala/);
+  assert.deepEqual([bu.o, bu.date, bu.to, bu.t, bu.n], ["Obrenovac", "2026-12-26", undefined, "07:00–19:00", "Zatvoreno u smeru Obrenovac – Beograd"]); assert.ok(/Barič – Umka u smeru Obrenovac – Beograd$/.test(bu.u));
+  assert.deepEqual([ub.to, ub.t, ub.n], [undefined, "do 11:00", "Zauzete dve saobraćajne trake"]);
+  assert.deepEqual([av.date, av.t], ["2026-12-28", "09:30–15:00"]); assert.equal(q(/Pančevački/).m.id, "pancevacki-most");
   const one = B.parsePutevi(`<dl><dt><a><img src='/images/znaci/radovi.png'/>23.12.2026.Radovi na državnom putu I A reda broj 1, petlja Bubanj potok - petlja Mali Požarevac</a></dt><dd>24.12.2026. godine, u periodu od 9 do 16 časova izvodiće se radovi.</dd></dl>`, T)[0];
   assert.deepEqual([one.o, one.date, one.to, one.t], ["Voždovac", "2026-12-24", undefined, "09:00–16:00"]);
   assert.throws(() => B.parsePutevi("<html></html>", T), /promenjen izgled/);
